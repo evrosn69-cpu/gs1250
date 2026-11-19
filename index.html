@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GS Log">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>GS 1250 Service Log</title>
+<style>
+:root{
+  /* layout: one phone column, hero on top, cards below, fixed tab bar */
+  --bg:#0a0b0d; --panel:#14161a; --panel2:#1b1e24; --line:#272b33;
+  --text:#eef0f3; --mute:#8a92a0; --gold:#d9b25f; --gold2:#f6e0a6;
+  --blue:#3d8bea; --red:#e23b2e; --ok:#3ecf8e; --warn:#f2b33d; --bad:#ff5a4f;
+  --r:20px; --font:-apple-system,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --disp:"SF Pro Display",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.45 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+#app{height:100%;max-width:520px;margin:0 auto;position:relative;display:flex;flex-direction:column;
+  background:radial-gradient(120% 50% at 50% -10%,#1d2027 0%,transparent 60%)}
+#view{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 14px) 16px 110px}
+.num{font-variant-numeric:tabular-nums;font-family:var(--disp)}
+.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);font-weight:600}
+h1{font:700 26px/1.1 var(--disp);margin:0;letter-spacing:-.01em}
+h2{font:700 19px/1.2 var(--disp);margin:0}
+h3{font:600 15px/1.3 var(--font);margin:0}
+.mute{color:var(--mute)} .gold{color:var(--gold)} .small{font-size:13px}
+.row{display:flex;align-items:center;gap:12px} .grow{flex:1;min-width:0} .stack{display:flex;flex-direction:column;gap:12px}
+.between{justify-content:space-between}
+
+/* header */
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:6px}
+.stripe{display:flex;gap:3px;margin-top:8px}
+.stripe i{height:4px;border-radius:2px;display:block}
+.stripe i:nth-child(1){width:26px;background:#7fc0ff}.stripe i:nth-child(2){width:26px;background:#1f55b8}.stripe i:nth-child(3){width:26px;background:var(--red)}
+.iconbtn{width:42px;height:42px;border-radius:14px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;position:relative;transition:transform .15s}
+.iconbtn:active{transform:scale(.92)}
+.iconbtn svg{width:20px;height:20px;stroke:var(--text);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.dot{position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.dot.ok{background:var(--ok)}.dot.busy{background:var(--gold);animation:pulse 1s infinite}.dot.err{background:var(--bad)}
+
+/* hero */
+.hero{position:relative;margin:4px -16px 0;height:232px;overflow:hidden}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mask-image:linear-gradient(#000 70%,transparent);-webkit-mask-image:linear-gradient(#000 70%,transparent)}
+.bike{animation:bob 3.2s ease-in-out infinite}
+.spin{animation:spin 16s linear infinite;transform-box:fill-box;transform-origin:center}
+.road{animation:road 0.7s linear infinite}
+.glow{animation:glow 4s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes bob{50%{transform:translateY(-2.5px)}}
+@keyframes road{to{transform:translateX(-80px)}}
+@keyframes glow{50%{opacity:.55}}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes up{from{opacity:0;transform:translateY(14px)}}
+@keyframes sheen{to{background-position:200% 0}}
+
+/* cards */
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:16px;position:relative;overflow:hidden}
+.in>*{animation:up .5s cubic-bezier(.2,.8,.2,1) backwards}
+.in>*:nth-child(2){animation-delay:.05s}.in>*:nth-child(3){animation-delay:.1s}.in>*:nth-child(4){animation-delay:.15s}.in>*:nth-child(5){animation-delay:.2s}.in>*:nth-child(6){animation-delay:.25s}.in>*:nth-child(n+7){animation-delay:.3s}
+.odo{font:700 46px/1 var(--disp);letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+  background:linear-gradient(100deg,#fff 20%,var(--gold2) 40%,#fff 60%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 5s linear infinite}
+.odo small{font-size:16px;font-weight:600;color:var(--mute);-webkit-text-fill-color:var(--mute);margin-left:6px;letter-spacing:.05em}
+.btn{height:46px;padding:0 18px;border-radius:14px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s,filter .15s;white-space:nowrap}
+.btn:active{transform:scale(.96);filter:brightness(1.15)}
+.btn.pri{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#221a06;box-shadow:0 6px 22px -8px var(--gold)}
+.btn.sec{background:var(--panel2);border:1px solid var(--line)}
+.btn.dan{color:var(--bad);background:rgba(255,90,79,.1)}
+.btn.sm{height:36px;padding:0 13px;font-size:14px;border-radius:11px}
+.btn.wide{width:100%}
+.pill{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:rgba(62,207,142,.12)}.pill.soon{color:var(--warn);background:rgba(242,179,61,.13)}
+.pill.due{color:var(--bad);background:rgba(255,90,79,.14)}.pill.unknown{color:var(--mute);background:rgba(138,146,160,.14)}
+.banner{border-radius:16px;padding:12px 14px;font-size:14px;display:flex;gap:10px;align-items:center;border:1px solid}
+.banner.warn{background:rgba(242,179,61,.09);border-color:rgba(242,179,61,.3);color:#ffdc93}
+.banner.bad{background:rgba(255,90,79,.09);border-color:rgba(255,90,79,.3);color:#ffb1ab}
+.banner.info{background:rgba(61,139,234,.09);border-color:rgba(61,139,234,.3);color:#b9d6ff}
+
+/* ring + bars */
+.ring{width:74px;height:74px;flex:none;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:7;stroke-linecap:round}
+.ring .t{stroke:#262a31}.ring .p{transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:700 15px var(--disp)}
+.bar{height:6px;border-radius:3px;background:#262a31;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.c-ok{background:var(--ok);stroke:var(--ok)}.c-soon{background:var(--warn);stroke:var(--warn)}.c-due{background:var(--bad);stroke:var(--bad)}.c-unknown{background:#4a505b;stroke:#4a505b}
+.item{padding:14px 0;border-bottom:1px solid var(--line);display:block;width:100%;text-align:left}
+.item:last-child{border-bottom:0;padding-bottom:0}.item:first-child{padding-top:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px}
+.tile b{font:700 18px var(--disp);display:block;font-variant-numeric:tabular-nums}
+
+/* segmented */
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;height:36px;border-radius:10px;font-weight:600;font-size:14px;color:var(--mute);transition:.2s}
+.seg button.on{background:var(--panel2);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:13.5px;font-weight:550;transition:.15s}
+.chip.on{background:rgba(217,178,95,.16);border-color:var(--gold);color:var(--gold2)}
+
+/* timeline */
+.tl{position:relative;padding-left:22px}
+.tl:before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--gold),transparent)}
+.ev{position:relative;margin-bottom:12px}
+.ev:before{content:"";position:absolute;left:-22px;top:20px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--gold)}
+.tag{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.t-dealer{color:#8fc0ff}.t-diy{color:var(--gold)}.t-parts{color:#c7a6ff}.t-tyre{color:var(--ok)}
+
+/* tabbar */
+#tabs{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 10px);height:66px;border-radius:24px;
+  background:rgba(22,24,29,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);display:flex;z-index:5;box-shadow:0 18px 40px -12px #000}
+#tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10.5px;font-weight:600;color:var(--mute);transition:color .2s}
+#tabs svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+#tabs button.on{color:var(--gold)}#tabs button.on svg{transform:translateY(-2px) scale(1.12)}
+.fab{position:absolute;right:20px;bottom:calc(env(safe-area-inset-bottom) + 90px);z-index:4;width:56px;height:56px;border-radius:19px;font-size:30px;font-weight:300;color:#221a06;
+  background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 12px 30px -8px var(--gold);transition:transform .15s}
+.fab:active{transform:scale(.9) rotate(90deg)}
+
+/* sheet */
+#scrim{position:absolute;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s;z-index:10}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;background:var(--panel);border-radius:26px 26px 0 0;border-top:1px solid var(--line);
+  transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.9,.2,1);z-index:11;display:flex;flex-direction:column}
+.open #scrim{opacity:1;pointer-events:auto}.open #sheet{transform:none}
+#sheet header{padding:10px 18px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}
+#sheet header:before{content:"";position:absolute;top:7px;left:50%;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:#3a3f49}
+#sbody>*{flex:none}
+#sbody{overflow-y:auto;padding:16px 18px calc(env(safe-area-inset-bottom) + 22px);display:flex;flex-direction:column;gap:14px}
+label{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--mute);letter-spacing:.03em}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;width:100%;outline:0;color:var(--text);min-width:0}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.line{display:grid;grid-template-columns:1fr 96px 34px;gap:8px;align-items:center}
+.x{width:34px;height:34px;border-radius:10px;color:var(--mute);font-size:20px;background:var(--panel2)}
+#toast{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 10px);z-index:20;background:#262a31;border:1px solid #3a3f49;border-radius:14px;padding:12px 14px;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;transform:translateY(-30px);opacity:0;pointer-events:none;transition:.3s;box-shadow:0 14px 30px -10px #000}
+#toast.on{transform:none;opacity:1;pointer-events:auto}#toast button{color:var(--gold);font-weight:700}
+
+/* manual */
+.search{position:relative}.search input{padding-left:42px;border-radius:14px;background:var(--panel)}
+.search svg{position:absolute;left:14px;top:50%;margin-top:-9px;width:18px;height:18px;stroke:var(--mute);fill:none;stroke-width:2}
+mark{background:rgba(217,178,95,.3);color:var(--gold2);border-radius:3px;padding:0 1px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:600}
+td.v{font:700 15px var(--disp);color:var(--gold2);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.guide ol{padding-left:0;margin:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:10px}
+.guide ol li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:10px;font-size:15px}
+.guide ol li:before{content:counter(s);width:26px;height:26px;border-radius:9px;background:rgba(217,178,95,.14);color:var(--gold);font:700 13px var(--disp);display:grid;place-items:center}
+.guide ul{margin:0;padding-left:18px;font-size:14.5px;color:#cfd3da}
+.tq{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14.5px}
+.tq b{color:var(--gold2);font-family:var(--disp);font-variant-numeric:tabular-nums;text-align:right}
+.empty{text-align:center;padding:34px 10px;color:var(--mute)}
+
+/* guides */
+.ggrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gcard{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;overflow:hidden;text-align:left;display:flex;flex-direction:column;transition:transform .15s}
+.gcard:active{transform:scale(.97)}
+.gthumb{background:radial-gradient(120% 90% at 50% 20%,#1d2027,#0e0f12);border-bottom:1px solid var(--line);aspect-ratio:3/2;overflow:hidden}
+.gthumb svg{width:100%;height:100%;display:block}
+.gtxt{padding:10px 12px 12px;font-size:14px;line-height:1.25}
+.src{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:999px;white-space:nowrap;display:inline-block}
+.src.b{color:var(--ok);background:rgba(62,207,142,.12)}.src.o{color:var(--warn);background:rgba(242,179,61,.13)}.src.m{color:#b9d6ff;background:rgba(61,139,234,.13)}
+.dia{background:radial-gradient(120% 90% at 50% 20%,#1d2027,#0b0c0e);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.dia svg{display:block;width:100%;height:auto}
+.dl{fill:#8a92a0;font:700 8.5px var(--font);letter-spacing:.08em}
+.hs{cursor:pointer}.hs .hb{fill:#14161a;stroke:var(--gold);stroke-width:2;transition:fill .2s}
+.hs text{fill:var(--gold2);font:800 10.5px var(--disp);text-anchor:middle;pointer-events:none}
+.hs .hr{fill:none;stroke:var(--gold);stroke-width:2;opacity:0;transform-box:fill-box;transform-origin:center}
+.hs.on .hb{fill:var(--gold)}.hs.on text{fill:#221a06}.hs.on .hr{animation:ping 1.3s ease-out infinite}
+@keyframes ping{0%{opacity:.9;transform:scale(.85)}100%{opacity:0;transform:scale(2.1)}}
+.ly{transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.st1 .ly0{transform:translate(30px,-40px)}.st2 .ly1{transform:translateY(-82px)}.st3 .ly2l{transform:translateX(-34px)}.st3 .ly2r{transform:translateX(34px)}
+.st4 .ly3{transform:translateY(-56px)}.st5 .ly4{transform:translateY(-30px)}.st6 .ly5{transform:translate(118px,10px)}
+.star{opacity:.35}.st1 .star{opacity:1;stroke-dashoffset:0;animation:dash 1.6s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-14}}
+.oilw{animation:wave 3s ease-in-out infinite}@keyframes wave{50%{transform:translateY(-4px)}}
+.needle{animation:needle 3s ease-in-out infinite}@keyframes needle{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+.tap{transform-origin:290px 190px;animation:tap 1.2s ease-in-out infinite}@keyframes tap{50%{transform:rotate(14deg)}}
+.hinfo{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-height:52px}
+.hnum{width:28px;height:28px;border-radius:50%;background:var(--gold);color:#221a06;font:800 13px var(--disp);display:grid;place-items:center;flex:none}
+.htq{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.htq b{font:800 22px var(--disp);color:var(--gold2);white-space:nowrap}
+.player .gstep{font-size:17px;line-height:1.4;margin:12px 0 10px;min-height:48px}
+.dots{display:flex;gap:5px;flex-wrap:wrap}.dots button{width:18px;height:6px;border-radius:3px;background:#2f333b}.dots button.on{background:var(--gold);width:28px}
+.guide ol li{cursor:pointer;border-radius:10px;padding:4px;margin:-4px;transition:background .2s}.guide ol li.on{background:rgba(217,178,95,.12)}
+.sched{overflow-x:auto}.sched table{font-size:12px;min-width:460px}.sched td,.sched th{padding:7px 4px;text-align:center}.sched td:first-child{text-align:left;min-width:130px}
+.sched th.now,.sched td.now{background:rgba(217,178,95,.1)}.sched i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--gold)}
+.sched td.tm{color:var(--gold2);white-space:nowrap;font-weight:600}
+/* figures */
+.dia{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative}
+.dia.fade{animation:fin .35s ease}@keyframes fin{from{opacity:.25}}
+.fimg{position:relative;width:100%;background:#fff}.fimg>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.fimg>svg{position:absolute;inset:0;width:100%;height:100%}.fimg.svgf>svg{position:static;display:block;height:auto}
+.fimg .hs .hb{fill:#fff;stroke:#c99a2e;stroke-width:2.4}.fimg .hs text{fill:#7a5a14;font-size:10.5px}
+.fimg .hs.on .hb{fill:#d9b25f;stroke:#9c7526}.fimg .hs.on text{fill:#221a06}.fimg .hs .hr{stroke:#c99a2e}
+.noimgmsg{display:none}.noimg>img{display:none}.fimg.noimg{min-height:160px}.fimg.noimg .noimgmsg{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;padding:24px;color:#6b717a;font-size:13px}
+.fcap{display:flex;align-items:center;gap:10px;padding:8px 10px;border-top:1px solid #ecebe6;background:#faf9f6;color:#8a7a55;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.fcap span{flex:1}.loc{flex:none}.locimg{position:relative;width:96px;border-radius:8px;overflow:hidden;background:#fff;border:1px solid #e2dfd6}
+.locimg img{width:100%;height:auto;display:block}.lring{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:2.5px solid #c99a2e;box-shadow:0 0 0 3px rgba(217,178,95,.25);animation:rp 1.5s ease-in-out infinite}
+@keyframes rp{50%{transform:scale(1.35)}}
+.legend{background:#fff;padding:4px 12px 10px;display:flex;flex-direction:column;gap:6px;border-top:1px solid #ecebe6}
+.legend div{display:flex;gap:10px;align-items:baseline;color:#22252a;font-size:14px}.legend b{min-width:24px;height:24px;padding:0 6px;border-radius:12px;border:1.5px solid #22252a;display:inline-grid;place-items:center;font:800 12px var(--disp);flex:none}
+.fstrip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.fstrip button{flex:none;width:84px;height:60px;border-radius:10px;background:#fff;border:2px solid transparent;overflow:hidden}
+.fstrip button.on{border-color:var(--gold)}.fstrip img{width:100%;height:100%;object-fit:contain}.fs-svg{color:#6b717a;font-size:10px;font-weight:700;padding:4px;display:block}
+.gthumb{background:#fff}.gthumb img{width:100%;height:100%;object-fit:contain;display:block}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="view"></div>
+  <button class="fab" id="fab" aria-label="Add" hidden>+</button>
+  <nav id="tabs"></nav>
+  <div id="toast"><span id="tmsg"></span><button id="tundo">Undo</button></div>
+  <div id="scrim"></div>
+  <div id="sheet"><header><h2 id="stitle"></h2><button class="btn sm sec" id="sclose">Close</button></header><div id="sbody"></div></div>
+</div>
+
+<script>
+'use strict';
+const VERSION=4, LS='gs1250.data', CF='gs1250.sync', PH='gs1250.photo', FILE='gs1250.json';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const iso=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pd=s=>{const a=String(s).split('-');return new Date(+a[0],a[1]-1,+a[2])};
+const fd=s=>s?pd(s).toLocaleDateString(typeof LOC==='function'?LOC():'en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+const km=n=>n==null||isNaN(n)?'–':Math.round(n).toLocaleString(typeof LANG!=='undefined'&&LANG==='el'?'el-GR':'en-US');
+const eur=n=>'€'+(Math.round((n||0)*100)/100).toLocaleString(typeof LANG!=='undefined'&&LANG==='el'?'el-GR':'en-US',{minimumFractionDigits:(n%1?2:0),maximumFractionDigits:2});
+const days=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const addMo=(s,m)=>{const d=pd(s);d.setMonth(d.getMonth()+m);return iso(d)};
+const num=v=>{v=parseFloat(String(v).replace(/[^\d.,-]/g,'').replace(',','.'));return isNaN(v)?null:v};
+
+
+/* ---------- language: English / Ελληνικά ---------- */
+let LANG=(()=>{try{return localStorage.getItem('gs1250.lang')||'en'}catch(e){return 'en'}})();
+document.documentElement.lang=LANG;
+const ELD={"Date":"Ημερομηνία","Km done":"Km έκανε","Year":"Χρονολογία","First registration":"Πρώτη άδεια","Running costs":"Έξοδα χρήσης","Highlighted:":"Επιλεγμένα:","Service points on your bike":"Σημεία service στη μηχανή σου","Overview":"Επισκόπηση","Engine oil: filler cap on the engine, drain plug underneath.":"Λάδι κινητήρα: τάπα συμπλήρωσης πάνω στον κινητήρα, τάπα αδειάσματος από κάτω.","Spark plugs and valve covers: on each cylinder.":"Μπουζί και καπάκια βαλβίδων: σε κάθε κύλινδρο.","Air filter: under the centre tank cover.":"Φίλτρο αέρα: κάτω από το κεντρικό κάλυμμα του ρεζερβουάρ.","Brake and clutch fluid: reservoirs on the handlebars and by the rear brake.":"Υγρά φρένων και συμπλέκτη: δοχεία στο τιμόνι και δίπλα στο πίσω φρένο.","Final drive oil: filler plug on top, drain plug at the bottom.":"Λάδι διαφορικού: τάπα συμπλήρωσης πάνω, τάπα αδειάσματος κάτω.","Engine oil filler cap":"Τάπα συμπλήρωσης λαδιού κινητήρα","Open with the toolkit Torx blade. Top up between MIN and MAX.":"Ανοίγει με τη μύτη Torx της εργαλειοθήκης. Συμπλήρωσε μεταξύ MIN και MAX.","Engine oil drain plug":"Τάπα αδειάσματος λαδιού κινητήρα","New sealing ring every time":"Καινούργια ροδέλα στεγανοποίησης κάθε φορά","Spark plugs (one each side)":"Μπουζί (ένα σε κάθε πλευρά)","NGK LMAR8AI-10 · every 20,000 km":"NGK LMAR8AI-10 · κάθε 20.000 km","Cylinder head cover and gasket":"Καπάκι κεφαλής και φλάντζα","Removed for the valve clearance check.":"Αφαιρείται για τον έλεγχο των βαλβίδων.","Air filter, under the tank cover":"Φίλτρο αέρα, κάτω από το κάλυμμα του ρεζερβουάρ","Replace every 20,000 km, check every 10,000 km":"Αλλαγή κάθε 20.000 km, έλεγχος κάθε 10.000 km","Front brake fluid reservoir":"Δοχείο υγρών μπροστινού φρένου","DOT 4 · right handlebar":"DOT 4 · δεξί τιμόνι","Clutch fluid reservoir":"Δοχείο υγρών συμπλέκτη","Left handlebar":"Αριστερό τιμόνι","Rear brake fluid reservoir":"Δοχείο υγρών πίσω φρένου","Final drive oil filler plug":"Τάπα συμπλήρωσης λαδιού διαφορικού","Final drive oil drain plug":"Τάπα αδειάσματος λαδιού διαφορικού","Tap any gold number to see the part and its torque.":"Πάτα όποιον χρυσό αριθμό θέλεις για να δεις το κομμάτι και τη ροπή του.","Check and top up engine oil":"Έλεγχος και συμπλήρωση λαδιού κινητήρα","10 min":"10 λεπτά","15 min":"15 λεπτά","20 min":"20 λεπτά","30 min":"30 λεπτά","40 min":"40 λεπτά","45 min":"45 λεπτά","2 h":"2 ώρες","Ride until the engine is warm. Centre stand on firm, level ground. Style HP without a centre stand: hold it upright.":"Οδήγησε μέχρι να ζεσταθεί ο κινητήρας. Κεντρικό σταντ σε σταθερό, επίπεδο έδαφος. Style HP χωρίς κεντρικό σταντ: κράτα τη μηχανή όρθια.","Let it idle until the fan comes on, then switch off.":"Άφησέ τη στο ρελαντί μέχρι να ανάψει ο ανεμιστήρας, μετά σβήσε τη.","Wait five minutes so the oil runs down into the sump.":"Περίμενε πέντε λεπτά να κατέβει το λάδι στην κάρτερ.","Read the level in the sight glass: between MIN and MAX.":"Δες τη στάθμη στο παραθυράκι: μεταξύ MIN και MAX.","Below MIN: clean around the filler cap. Put the Torx end of the blade into the handle and turn the cap anti-clockwise.":"Κάτω από MIN: καθάρισε γύρω από την τάπα. Βάλε τη μύτη Torx στη λαβή και γύρισε την τάπα αριστερόστροφα.","Add oil in small amounts. MIN to MAX is at most 0.8 L.":"Πρόσθεσε λάδι λίγο λίγο. Από MIN μέχρι MAX είναι το πολύ 0,8 L.","Check the level again, then close the cap.":"Έλεγξε ξανά τη στάθμη και κλείσε την τάπα.","Above MAX: too much oil harms the engine. Have the level corrected.":"Πάνω από MAX: το πολύ λάδι βλάπτει τον κινητήρα. Δώσ' το να διορθωθεί.","This is where the sight glass and filler are.":"Εδώ είναι το παραθυράκι και η τάπα συμπλήρωσης.","Toolkit screwdriver handle with Torx blade":"Λαβή κατσαβιδιού της εργαλειοθήκης με μύτη Torx","SAE 5W-40, API SL / JASO MA2, no additives":"SAE 5W-40, API SL / JASO MA2, χωρίς πρόσθετα","The level depends on temperature: always check it warm and after waiting.":"Η στάθμη αλλάζει με τη θερμοκρασία: έλεγχε πάντα ζεστό κινητήρα και αφού περιμένεις.","BMW suggests checking now and then after a ride of at least 50 km.":"Η BMW προτείνει έλεγχο πού και πού μετά από διαδρομή τουλάχιστον 50 km.","Remove and fit the front wheel":"Βγάλσιμο και τοποθέτηση μπροστινού τροχού","Centre stand on firm, level ground.":"Κεντρικό σταντ σε σταθερό, επίπεδο έδαφος.","Unclip the speed sensor cable from both clips (1, 2).":"Βγάλε το καλώδιο του αισθητήρα ταχύτητας από τα δύο κλιπ (1, 2).","Remove the sensor bolt (3) and pull the sensor out.":"Ξεβίδωσε τη βίδα του αισθητήρα (3) και τράβηξε τον αισθητήρα έξω.","Tape the rim where the calipers could scratch it.":"Βάλε ταινία στη ζάντα εκεί που μπορεί να τη γρατζουνίσουν οι δαγκάνες.","Remove both bolts of each caliper. Twist the caliper against the disc to spread the pads, then lift it off.":"Ξεβίδωσε τις δύο βίδες κάθε δαγκάνας. Στρίψε τη δαγκάνα πάνω στο δισκόφρενο να ανοίξουν λίγο τα τακάκια και βγάλ' τη.","Lift the front until the wheel is clear, ideally with the BMW front-wheel stand. Keep the centre stand on the ground.":"Σήκωσε το μπροστινό μέρος μέχρι να ελευθερωθεί ο τροχός, ιδανικά με το σταντ μπροστινού τροχού της BMW. Το κεντρικό σταντ μένει στο έδαφος.","Remove the axle bolt (1) and loosen the left clamping screw (2).":"Ξεβίδωσε τη βίδα του άξονα (1) και χαλάρωσε την αριστερή βίδα σύσφιξης (2).","Push the axle in slightly, loosen the right clamping screw (1), pull the axle out to the right while holding the wheel.":"Σπρώξε λίγο τον άξονα μέσα, χαλάρωσε τη δεξιά βίδα σύσφιξης (1) και τράβηξε τον άξονα προς τα δεξιά κρατώντας τον τροχό.","Roll the wheel forward out of the fork and take the spacer bush out of the hub.":"Κύλισε τον τροχό μπροστά έξω από το πιρούνι και βγάλε τον αποστάτη από την πλήμνη.","Refit: spacer bush on the left of the hub. Check the rotation arrow on the tyre.":"Τοποθέτηση: ο αποστάτης μπαίνει αριστερά στην πλήμνη. Πρόσεξε το βέλος φοράς στο λάστιχο.","Lift the wheel in, slide the axle through, fit the axle bolt to 30 Nm while holding the right side.":"Σήκωσε τον τροχό στη θέση του, πέρασε τον άξονα και σφίξε τη βίδα του άξονα στα 30 Nm κρατώντας τη δεξιά πλευρά.","Remove the stand and push the fork down firmly several times. Do not pull the brake lever.":"Βγάλε το σταντ και πάτησε δυνατά το πιρούνι κάτω μερικές φορές. Μην πατήσεις τη μανέτα του φρένου.","Tighten the left clamping screw, then the right one, both 19 Nm.":"Σφίξε την αριστερή βίδα σύσφιξης και μετά τη δεξιά, και οι δύο 19 Nm.","Fit the calipers, bolts 38 Nm.":"Βάλε τις δαγκάνες, βίδες 38 Nm.","Fit the sensor, bolt 8 Nm, and clip the cable back.":"Βάλε τον αισθητήρα, βίδα 8 Nm, και κούμπωσε ξανά το καλώδιο.","Remove the tape. Pump the brake until the lever is firm before riding.":"Βγάλε την ταινία. Πάτα τη μανέτα μέχρι να σκληρύνει πριν φύγεις.","Brake caliper mounting bolts (2 per caliper)":"Βίδες στήριξης δαγκάνας (2 σε κάθε δαγκάνα)","Twist the caliper against the disc to spread the pads a little before pulling it off. Never pull the brake lever with a caliper off.":"Στρίψε τη δαγκάνα πάνω στο δισκόφρενο να ανοίξουν λίγο τα τακάκια πριν τη βγάλεις. Ποτέ μην πατάς τη μανέτα με βγαλμένη δαγκάνα.","Bleed screw":"Βίδα εξαέρωσης","Not opened for a wheel change.":"Δεν ανοίγει για αλλαγή τροχού.","Pad retaining pin":"Πείρος συγκράτησης τακακιών","Not touched for a wheel change.":"Δεν τον πειράζεις για αλλαγή τροχού.","Quick-release axle":"Άξονας ταχείας απελευθέρωσης","Pulled out to the right while you hold the wheel.":"Βγαίνει προς τα δεξιά ενώ κρατάς τον τροχό.","Axle bolt, left side":"Βίδα άξονα, αριστερή πλευρά","Hold the axle on the right side while tightening.":"Κράτα τον άξονα από τη δεξιά πλευρά όσο σφίγγεις.","Spacer bush":"Αποστάτης","Goes into the hub on the left side.":"Μπαίνει στην πλήμνη από την αριστερή πλευρά.","RDC sensor label":"Ετικέτα αισθητήρα RDC","Shows where the tyre pressure sensor sits. Tell the tyre shop.":"Δείχνει πού είναι ο αισθητήρας πίεσης. Πες το στο βουλκανιζατέρ.","Valve":"Βαλβίδα","Axle clamping screws, one each fork leg":"Βίδες σύσφιξης άξονα, μία σε κάθε σκέλος","Tighten after pushing the fork down several times. Left first, then right.":"Σφίγγονται αφού πατήσεις το πιρούνι μερικές φορές. Πρώτα αριστερά, μετά δεξιά.","Torque wrench":"Δυναμόκλειδο","Bits / sockets for 8, 19, 30 and 38 Nm":"Μύτες / καρυδάκια για 8, 19, 30 και 38 Nm","Front-wheel stand or jack under the engine":"Σταντ μπροστινού τροχού ή γρύλος κάτω από τον κινητήρα","Masking tape":"Χαρτοταινία","Front tyre 120/70 R 19":"Μπροστινό λάστιχο 120/70 R 19","BMW asks to have the torques checked by a workshop afterwards.":"Η BMW ζητά να ελεγχθούν μετά οι ροπές από συνεργείο.","Only fit wheels of the original size: ABS and ASC are programmed for it.":"Βάζεις μόνο τροχούς του αρχικού μεγέθους: το ABS και το ASC είναι ρυθμισμένα γι' αυτό.","Remove and fit the rear wheel":"Βγάλσιμο και τοποθέτηση πίσω τροχού","Let the Akrapovič silencer cool down.":"Άφησε την εξάτμιση Akrapovič να κρυώσει.","Centre stand on firm, level ground. Engage first gear.":"Κεντρικό σταντ σε σταθερό, επίπεδο έδαφος. Βάλε πρώτη ταχύτητα.","Support the wheel and remove the five bolts.":"Κράτα τον τροχό και ξεβίδωσε τις πέντε βίδες.","Roll the wheel out to the rear.":"Κύλισε τον τροχό προς τα πίσω και βγάλ' τον.","Refit: seat the wheel on the wheel adapter.":"Τοποθέτηση: κάθισε τον τροχό στη φλάντζα του.","Fit all five bolts by hand.":"Βάλε και τις πέντε βίδες με το χέρι.","Tighten to 60 Nm in the crosswise order 1 to 5.":"Σφίξε στα 60 Nm σταυρωτά, με τη σειρά 1 έως 5.","Rear wheel bolts (5)":"Βίδες πίσω τροχού (5)","Tighten crosswise, see the last step.":"Σφίγγονται σταυρωτά, δες το τελευταίο βήμα.","Tell the tyre shop about the sensor.":"Πες στο βουλκανιζατέρ για τον αισθητήρα.","Wheel bolt, tighten 1st":"Βίδα τροχού, σφίγγεται 1η","Wheel bolt, tighten 2nd":"Βίδα τροχού, σφίγγεται 2η","Wheel bolt, tighten 3rd":"Βίδα τροχού, σφίγγεται 3η","Wheel bolt, tighten 4th":"Βίδα τροχού, σφίγγεται 4η","Wheel bolt, tighten 5th":"Βίδα τροχού, σφίγγεται 5η","Socket / bit for the wheel bolts":"Καρυδάκι / μύτη για τις βίδες του τροχού","Rear tyre 170/60 R 17":"Πίσω λάστιχο 170/60 R 17","Air filter: remove, clean, refit":"Φίλτρο αέρα: βγάλσιμο, καθάρισμα, τοποθέτηση","Remove the front seat.":"Βγάλε τη σέλα του οδηγού.","Remove the centre trim screws (1, 2) and lift the centre trim panel off.":"Ξεβίδωσε τις βίδες του κεντρικού καλύμματος (1, 2) και σήκωσε το κάλυμμα.","Remove the screws (1) and undo the side covers (2) on both sides.":"Ξεβίδωσε τις βίδες (1) και λύσε τα πλαϊνά καλύμματα (2) και από τις δύο πλευρές.","Remove the air filter cover screws (1) and the cover (2).":"Ξεβίδωσε τις βίδες του καπακιού του φίλτρου (1) και βγάλε το καπάκι (2).","Remove the frame (3).":"Βγάλε το πλαίσιο (3).","Take out the element (4). Clean it, or renew it if needed.":"Βγάλε το φίλτρο (4). Καθάρισέ το ή άλλαξέ το αν χρειάζεται.","Fit the element (4) and the frame (3).":"Βάλε το φίλτρο (4) και το πλαίσιο (3).","Fit the cover and its screws. Airbox cover screws 3 Nm (other sources).":"Βάλε το καπάκι και τις βίδες του. Βίδες καπακιού φίλτρου 3 Nm (άλλες πηγές).","Fit the side covers. The holder (4) must engage in the retaining lugs (2, 3).":"Βάλε τα πλαϊνά καλύμματα. Η υποδοχή (4) πρέπει να κουμπώσει στις προεξοχές (2, 3).","Fit the centre trim and the seat.":"Βάλε το κεντρικό κάλυμμα και τη σέλα.","Centre tank cover, front fixings":"Κεντρικό κάλυμμα ρεζερβουάρ, μπροστινές στερεώσεις","Centre tank cover, rear screws":"Κεντρικό κάλυμμα ρεζερβουάρ, πίσω βίδες","Torx bits":"Μύτες Torx","Small torque wrench (2–24 Nm)":"Μικρό δυναμόκλειδο (2–24 Nm)","Air filter element, or K&N cleaning kit":"Φίλτρο αέρα ή σετ καθαρισμού K&N","Replace every 20,000 km. Check every 10,000 km, or yearly when riding off-road.":"Αλλαγή κάθε 20.000 km. Έλεγχος κάθε 10.000 km, ή κάθε χρόνο αν πηγαίνεις εκτός δρόμου.","Yours is a K&N: wash and oil it as K&N says.":"Το δικό σου είναι K&N: πλύνε και λάδωσέ το όπως λέει η K&N.","Check brake pads and brake fluid":"Έλεγχος τακακιών και υγρών φρένων","Pull the front lever and press the foot pedal. Both pressure points must feel clear.":"Πάτα τη μπροστινή μανέτα και το πεντάλ. Και τα δύο πρέπει να σκληραίνουν καθαρά.","Bike on the centre stand. Look at the front pads between the wheel and the fork (1).":"Μηχανή στο κεντρικό σταντ. Κοίτα τα μπροστινά τακάκια ανάμεσα στον τροχό και το πιρούνι (1).","Front: the wear grooves must still be clearly visible.":"Μπροστά: οι εγκοπές φθοράς πρέπει να φαίνονται ακόμα καθαρά.","Rear: look at the pads between the spray guard and the rear suspension (1).":"Πίσω: κοίτα τα τακάκια ανάμεσα στο φτερό και την πίσω ανάρτηση (1).","At least 1.0 mm of friction material, without the backing plate.":"Τουλάχιστον 1,0 mm υλικό τριβής, χωρίς τη μεταλλική πλάκα.","Handlebars straight: check the front reservoir (1).":"Τιμόνι ίσιο: έλεγξε το μπροστινό δοχείο (1).","The level must not be below MIN.":"Η στάθμη δεν πρέπει να είναι κάτω από MIN.","Check the rear reservoir (1), bike upright.":"Έλεγξε το πίσω δοχείο (1), με τη μηχανή όρθια.","Fluid drops as pads wear. Below MIN, or a soft pressure point: have the brakes checked right away.":"Η στάθμη πέφτει καθώς φθείρονται τα τακάκια. Κάτω από MIN ή μαλακό φρένο: δώσε τα φρένα για έλεγχο αμέσως.","Torch":"Φακός","BMW wants all brake repairs done by trained specialists.":"Η BMW θέλει όλες οι επισκευές φρένων να γίνονται από εκπαιδευμένους τεχνικούς.","Brake fluid: first change after one year, then every two years.":"Υγρά φρένων: πρώτη αλλαγή μετά από έναν χρόνο, μετά κάθε δύο χρόνια.","Check and top up coolant":"Έλεγχος και συμπλήρωση ψυκτικού","Engine cold. Bike on the stand on firm, level ground.":"Κρύος κινητήρας. Μηχανή στο σταντ σε σταθερό, επίπεδο έδαφος.","The expansion tank (1) is behind the side trim.":"Το δοχείο διαστολής (1) είναι πίσω από το πλαϊνό κάλυμμα.","Read the level: between MIN and MAX with the engine cold.":"Δες τη στάθμη: μεταξύ MIN και MAX με κρύο κινητήρα.","To top up: remove the screws (1).":"Για συμπλήρωση: ξεβίδωσε τις βίδες (1).","Remove the screws (1), pull the side trim panel (2) out of the clamp (3).":"Ξεβίδωσε τις βίδες (1) και τράβηξε το πλαϊνό κάλυμμα (2) από το κλιπ (3).","Open the cap (1) and top up to the right level.":"Άνοιξε την τάπα (1) και συμπλήρωσε μέχρι τη σωστή στάθμη.","Close the cap. Put the panel tabs into the slots (4), engage the clamp (3), fit the screws.":"Κλείσε την τάπα. Βάλε τα δόντια του καλύμματος στις εγκοπές (4), κούμπωσε το κλιπ (3) και βίδωσε τις βίδες.","Coolant expansion tank":"Δοχείο διαστολής ψυκτικού","Expansion tank cap":"Τάπα δοχείου διαστολής","Open only with the engine cold.":"Ανοίγει μόνο με κρύο κινητήρα.","Side trim panel":"Πλαϊνό κάλυμμα","Trim panel screws":"Βίδες καλύμματος","Toolkit screwdriver":"Κατσαβίδι εργαλειοθήκης","Coolant":"Ψυκτικό υγρό","Never touch the hot engine or open the tank when hot.":"Μην αγγίζεις ποτέ τον ζεστό κινητήρα και μην ανοίγεις το δοχείο όταν είναι ζεστό.","Tyres, pressures and spokes":"Λάστιχα, πιέσεις και ακτίνες","Check pressures with cold tyres: 2.5 bar front, 2.9 bar rear.":"Έλεγξε τις πιέσεις με κρύα λάστιχα: 2,5 bar μπροστά, 2,9 bar πίσω.","Fit the valve caps back and tighten them firmly.":"Βάλε πίσω τα καπάκια των βαλβίδων και σφίξε τα καλά.","Look at the rims for damage.":"Κοίτα τις ζάντες για ζημιές.","Measure the tread in the main grooves with wear marks (TI, TWI or an arrow on the tyre side).":"Μέτρα το πέλμα στα κύρια αυλάκια με τους δείκτες φθοράς (TI, TWI ή βέλος στο πλάι του λάστιχου).","Cross-spoked wheels: run a screwdriver handle over the spokes. An uneven sound means a workshop check.":"Ακτινωτές ζάντες: πέρασε τη λαβή ενός κατσαβιδιού πάνω από τις ακτίνες. Αν ο ήχος δεν είναι ίδιος, θέλει έλεγχο σε συνεργείο.","Each rim with RDC has a label showing where the sensor is.":"Κάθε ζάντα με RDC έχει ετικέτα που δείχνει πού είναι ο αισθητήρας.","Use valve caps with rubber seals and tighten them firmly.":"Βάζεις καπάκια βαλβίδας με λαστιχάκι και τα σφίγγεις καλά.","Front 2.5 bar · Rear 2.9 bar, cold":"Μπροστά 2,5 bar · Πίσω 2,9 bar, κρύα","Tell the tyre shop the rim has a pressure sensor.":"Πες στο βουλκανιζατέρ ότι η ζάντα έχει αισθητήρα πίεσης.","Pressure gauge":"Μανόμετρο","Tread depth gauge":"Μετρητής βάθους πέλματος","Screwdriver handle":"Λαβή κατσαβιδιού","Front 120/70 R 19 (≥60, V)":"Μπροστά 120/70 R 19 (≥60, V)","Rear 170/60 R 17 (≥72, V)":"Πίσω 170/60 R 17 (≥72, V)","New tyres are slippery for the first 100 km.":"Τα καινούργια λάστιχα γλιστράνε τα πρώτα 100 km.","Battery and fuses":"Μπαταρία και ασφάλειες","You need the toolkit blade and the 8/10 spanner.":"Χρειάζεσαι τη μύτη της εργαλειοθήκης και το κλειδί 8/10.","Switch off the ignition (and the alarm if fitted). Remove the front seat.":"Κλείσε τον διακόπτη (και τον συναγερμό αν υπάρχει). Βγάλε τη σέλα του οδηγού.","Remove the screw (1). Ease the cover forward at the top (2) and work it up at (3).":"Ξεβίδωσε τη βίδα (1). Τράβηξε το κάλυμμα λίγο μπροστά από πάνω (2) και σήκωσέ το από το (3).","Disconnect the negative lead (1) first, then unhook the rubber strap (2).":"Βγάλε πρώτα τον αρνητικό πόλο (1) και μετά ξεκούμπωσε τον λαστιχένιο ιμάντα (2).","Pull the retaining panel (1) out and up.":"Τράβηξε το πλαίσιο συγκράτησης (1) έξω και πάνω.","Lift the battery a little and disconnect the positive lead (1).":"Σήκωσε λίγο την μπαταρία και βγάλε τον θετικό πόλο (1).","Refit: positive lead, then the retaining plate into its mountings (1) and under the battery (2).":"Τοποθέτηση: θετικός πόλος, μετά η πλάκα συγκράτησης στις υποδοχές της (1) και κάτω από την μπαταρία (2).","Negative lead, rubber strap, screw and cover. Set the clock and date.":"Αρνητικός πόλος, ιμάντας, βίδα και κάλυμμα. Ρύθμισε ώρα και ημερομηνία.","Fuses: pull off the connector (1).":"Ασφάλειες: βγάλε το φις (1).","Slot 1 is 10 A, slot 2 is 7.5 A. Replace with the same rating only.":"Η θέση 1 είναι 10 A, η θέση 2 είναι 7,5 A. Αλλάζεις μόνο με ίδια τιμή.","The 50 A alternator regulator fuse is separate (1).":"Η ασφάλεια 50 A του ρυθμιστή τάσης είναι χωριστά (1).","Toolkit blade PH1 / T25":"Μύτη εργαλειοθήκης PH1 / T25","Spanner 8 / 10":"Κλειδί 8 / 10","AGM 12 V 12 Ah or HP lithium 12 V 10 Ah":"AGM 12 V 12 Ah ή λιθίου HP 12 V 10 Ah","Off the road for more than four weeks: use a float charger.":"Αν μείνει πάνω από τέσσερις εβδομάδες: βάλε συντηρητή μπαταρίας.","A fully flat battery (under 12 V) must be charged off the bike, at the terminals.":"Μια τελείως άδεια μπαταρία (κάτω από 12 V) φορτίζεται εκτός μηχανής, στους πόλους.","Never bridge a blown fuse.":"Ποτέ μη γεφυρώνεις καμένη ασφάλεια.","Engine oil and filter change":"Αλλαγή λαδιού και φίλτρου κινητήρα","Warm the engine, centre stand, level ground.":"Ζέστανε τον κινητήρα, κεντρικό σταντ, επίπεδο έδαφος.","Remove the skid plate.":"Βγάλε την ποδιά.","Open the filler cap, then remove the drain plug and let it drain.":"Άνοιξε την τάπα συμπλήρωσης, μετά βγάλε την τάπα αδειάσματος και άφησέ το να αδειάσει.","Unscrew the oil filter with a cup wrench.":"Ξεβίδωσε το φίλτρο λαδιού με φιλτρόκλειδο.","Oil the new filter seal and tighten to 11 Nm.":"Λάδωσε τη φλάντζα του καινούργιου φίλτρου και σφίξε στα 11 Nm.","Drain plug with a new sealing ring to 42 Nm.":"Τάπα αδειάσματος με καινούργια ροδέλα στα 42 Nm.","Fill 4.0 L of 5W-40 and close the cap.":"Βάλε 4,0 L 5W-40 και κλείσε την τάπα.","Run warm, wait five minutes, check the sight glass. Refit the skid plate.":"Ζέστανέ τη, περίμενε πέντε λεπτά, δες το παραθυράκι. Βάλε πίσω την ποδιά.","Oil filler cap":"Τάπα συμπλήρωσης λαδιού","Oil drain plug":"Τάπα αδειάσματος λαδιού","Skid plate screws":"Βίδες ποδιάς","Sealing ring":"Ροδέλα στεγανοποίησης","Always use a new one.":"Βάζεις πάντα καινούργια.","Hex key for the drain plug":"Άλεν για την τάπα αδειάσματος","Filter cup wrench":"Φιλτρόκλειδο","Drain pan":"Λεκάνη για το λάδι","Oil filter (Hiflo HF160, BMW, Mahle OC 619)":"Φίλτρο λαδιού (Hiflo HF160, BMW, Mahle OC 619)","Drain plug sealing ring":"Ροδέλα τάπας αδειάσματος","Not in the rider's manual: torques come from other sources, confirm them.":"Δεν είναι στο manual: οι ροπές είναι από άλλες πηγές, επιβεβαίωσέ τες.","The dash service reminder is reset with a diagnostic tool.":"Η υπενθύμιση service στο ταμπλό μηδενίζεται με διαγνωστικό.","Final drive oil change":"Αλλαγή λαδιού διαφορικού","Ride a few km to warm the oil. Centre stand.":"Οδήγησε λίγα km να ζεσταθεί το λάδι. Κεντρικό σταντ.","Remove the filler plug first.":"Βγάλε πρώτα την τάπα συμπλήρωσης.","Remove the drain plug and let it drain. Metal flakes or milky oil need a workshop.":"Βγάλε την τάπα αδειάσματος και άφησέ το να αδειάσει. Ρινίσματα ή γαλακτώδες λάδι θέλουν συνεργείο.","Drain plug with a new ring to 20 Nm.":"Τάπα αδειάσματος με καινούργια ροδέλα στα 20 Nm.","Fill exactly 180 ml of SAE 70W-80 hypoid oil.":"Βάλε ακριβώς 180 ml λάδι SAE 70W-80 hypoid.","Fit the filler plug with a new ring.":"Βάλε την τάπα συμπλήρωσης με καινούργια ροδέλα.","Final drive filler plug":"Τάπα συμπλήρωσης διαφορικού","Final drive drain plug":"Τάπα αδειάσματος διαφορικού","Oil filler plug, top":"Τάπα συμπλήρωσης λαδιού, πάνω","Open this first so you know you can refill.":"Άνοιξέ την πρώτη, για να ξέρεις ότι μπορείς να ξαναγεμίσεις.","Oil drain plug, bottom":"Τάπα αδειάσματος λαδιού, κάτω","Sealing rings":"Ροδέλες στεγανοποίησης","New rings on both plugs.":"Καινούργιες ροδέλες και στις δύο τάπες.","Syringe or measuring bottle":"Σύριγγα ή δοχείο μέτρησης","180 ml SAE 70W-80 hypoid (BMW Hypoid Axle G3)":"180 ml SAE 70W-80 hypoid (BMW Hypoid Axle G3)","Two sealing rings":"Δύο ροδέλες στεγανοποίησης","BMW interval: every 20,000 km or two years.":"Διάστημα BMW: κάθε 20.000 km ή δύο χρόνια.","Torques come from other sources: confirm them.":"Οι ροπές είναι από άλλες πηγές: επιβεβαίωσέ τες.","Brake pad replacement":"Αλλαγή τακακιών","Front: remove both caliper bolts and lift the caliper off the disc.":"Μπροστά: ξεβίδωσε τις δύο βίδες της δαγκάνας και βγάλ' τη από το δισκόφρενο.","Remove the pad pin and clip, take the old pads out. Note how the spring plate sits.":"Βγάλε τον πείρο και το κλιπ και τα παλιά τακάκια. Πρόσεξε πώς κάθεται το ελατήριο.","Clean the caliper. Push the pistons back slowly while watching the fluid reservoir.":"Καθάρισε τη δαγκάνα. Σπρώξε σιγά τα πιστόνια πίσω προσέχοντας το δοχείο υγρών.","Fit the new pads, spring plate, pin and clip. Refit the caliper, bolts 38 Nm.":"Βάλε τα καινούργια τακάκια, το ελατήριο, τον πείρο και το κλιπ. Βάλε τη δαγκάνα, βίδες 38 Nm.","Rear: caliper bolts 24 / 28 Nm, pads as at the front.":"Πίσω: βίδες δαγκάνας 24 / 28 Nm, τα τακάκια όπως μπροστά.","Pump the lever and pedal until firm. Bed the pads in gently for 200 km.":"Πάτα μανέτα και πεντάλ μέχρι να σκληρύνουν. Στρώσε τα τακάκια ήπια για 200 km.","Front caliper mounting bolts":"Βίδες στήριξης μπροστινής δαγκάνας","Value from the BMW rider's manual.":"Τιμή από το manual της BMW.","Rear caliper bolts":"Βίδες πίσω δαγκάνας","24 Nm for M8 × 25, 28 Nm for M8 × 30.":"24 Nm για M8 × 25, 28 Nm για M8 × 30.","Rear brake pads":"Πίσω τακάκια","Rear bleed screw":"Πίσω βίδα εξαέρωσης","Brake cleaner":"Καθαριστικό φρένων","Piston spreader":"Εργαλείο για πιστόνια","Front pad set ×2 (Brembo 07BB38SA or BMW)":"Σετ μπροστινά τακάκια ×2 (Brembo 07BB38SA ή BMW)","Rear pad set":"Σετ πίσω τακάκια","BMW asks for brake work by a specialist. The pad steps come from other sources.":"Η BMW ζητά τα φρένα να τα φτιάχνει τεχνικός. Τα βήματα για τα τακάκια είναι από άλλες πηγές.","Spark plugs and valve clearance":"Μπουζί και διάκενο βαλβίδων","Cold engine, 35 °C at most.":"Κρύος κινητήρας, το πολύ 35 °C.","Remove the cylinder guard and head cover.":"Βγάλε το προστατευτικό του κυλίνδρου και το καπάκι κεφαλής.","Pull the coil and remove the plug.":"Τράβηξε τον πολλαπλασιαστή και βγάλε το μπουζί.","Turn the engine to compression TDC on that side.":"Γύρισε τον κινητήρα στο ΑΝΣ συμπίεσης για εκείνη την πλευρά.","Measure intake and exhaust clearances with feeler gauges.":"Μέτρα τα διάκενα εισαγωγής και εξαγωγής με φίλερ.","Out of range: shims needed, usually a workshop job.":"Εκτός ορίων: θέλει τακάκια ρύθμισης, συνήθως δουλειά για συνεργείο.","New plug 12 Nm, coil, head cover 10 Nm.":"Καινούργιο μπουζί 12 Nm, πολλαπλασιαστής, καπάκι κεφαλής 10 Nm.","Spark plug":"Μπουζί","NGK LMAR8AI-10, thin-wall 14 mm socket":"NGK LMAR8AI-10, λεπτό καρυδάκι 14 mm","Cylinder head cover":"Καπάκι κεφαλής","Intake valve clearance":"Διάκενο βαλβίδας εισαγωγής","0.10–0.17 mm, cold":"0,10–0,17 mm, κρύος","Exhaust valve clearance":"Διάκενο βαλβίδας εξαγωγής","0.34–0.41 mm, cold":"0,34–0,41 mm, κρύος","Thin-wall 14 mm plug socket":"Λεπτό μπουζόκλειδο 14 mm","Feeler gauges":"Φίλερ","Both due every 20,000 km.":"Και τα δύο κάθε 20.000 km.","Clearances and torques are not in the rider's manual: confirm them.":"Τα διάκενα και οι ροπές δεν είναι στο manual: επιβεβαίωσέ τα.","Front wheel":"Μπροστινός τροχός","Front axle (quick-release axle) in the fork, M12 × 20":"Μπροστινός άξονας στο πιρούνι, M12 × 20","Axle clamping screw, one each side, M8 × 35":"Βίδα σύσφιξης άξονα, μία σε κάθε πλευρά, M8 × 35","Radial brake caliper to fork, M10 × 65":"Ακτινική δαγκάνα στο πιρούνι, M10 × 65","Wheel speed sensor to fork leg, M6 × 16 (micro-encapsulated)":"Αισθητήρας ταχύτητας τροχού στο πιρούνι, M6 × 16 (με κόλλα σπειρώματος)","Rear wheel":"Πίσω τροχός","Rear wheel bolts to wheel flange, M10 × 1.25 × 40, crosswise":"Βίδες πίσω τροχού στη φλάντζα, M10 × 1,25 × 40, σταυρωτά","Handlebars and controls":"Τιμόνι και χειριστήρια","Handlebar clamp to fork bridge, M8 × 35. Front bolts first until seated":"Γέφυρες τιμονιού, M8 × 35. Πρώτα οι μπροστινές βίδες μέχρι να κάτσουν","Mirror locknut to adapter, M10 × 1.25, left-hand thread":"Παξιμάδι καθρέφτη στον αντάπτορα, M10 × 1,25, αριστερόστροφο σπείρωμα","Mirror adapter to clamping block, M10":"Αντάπτορας καθρέφτη στη βάση, M10","Mirror to handlebar, M10 × 30 (M10 × 50 with hand guards)":"Καθρέφτης στο τιμόνι, M10 × 30 (M10 × 50 με χούφτες)","Peg to gearshift lever, M6 × 20 (micro-encapsulated)":"Πατητήρι λεβιέ ταχυτήτων, M6 × 20 (με κόλλα σπειρώματος)","Peg to footbrake lever, M6 × 20 (micro-encapsulated)":"Πατητήρι πεντάλ φρένου, M6 × 20 (με κόλλα σπειρώματος)","Footrests":"Μαρσπιέ","Clamping block on footrest hinge, M8 × 25":"Βάση στον μεντεσέ του μαρσπιέ, M8 × 25","Footrest on clamping block, M6":"Μαρσπιέ στη βάση, M6","Engine":"Κινητήρας","Oil drain plug M20 × 1.5, new sealing ring":"Τάπα αδειάσματος λαδιού M20 × 1,5, καινούργια ροδέλα","Oil filter, seal oiled":"Φίλτρο λαδιού, λαδωμένη φλάντζα","Spark plug M10 × 1":"Μπουζί M10 × 1","Cylinder head cover M6":"Καπάκι κεφαλής M6","Airbox cover M5":"Καπάκι φίλτρου αέρα M5","Centre tank cover M6":"Κεντρικό κάλυμμα ρεζερβουάρ M6","Final drive":"Διαφορικό","Oil drain plug M12 × 1":"Τάπα αδειάσματος λαδιού M12 × 1","Oil filler plug M12 × 1.5, new ring. Sources give 20 or 25":"Τάπα συμπλήρωσης M12 × 1,5, καινούργια ροδέλα. Οι πηγές λένε 20 ή 25","Paralever torque strut M10 × 60":"Ράβδος Paralever M10 × 60","Brakes":"Φρένα","Rear caliper: M8 × 25 bolt 24 Nm, M8 × 30 bolt 28 Nm":"Πίσω δαγκάνα: βίδα M8 × 25 24 Nm, βίδα M8 × 30 28 Nm","Front caliper bleed screw M8":"Βίδα εξαέρωσης μπροστινής δαγκάνας M8","Front brake disc to wheel, new screws, crosswise":"Μπροστινό δισκόφρενο στον τροχό, καινούργιες βίδες, σταυρωτά","Exhaust":"Εξάτμιση","Header to cylinder head M8":"Πολλαπλή στην κεφαλή M8","Clamp, silencer to manifold":"Σφιγκτήρας, τελικό στην πολλαπλή","Silencer to rear frame M8":"Τελικό στο πίσω σασί M8","Oxygen sensor M18 × 1.5":"Αισθητήρας λάμδα M18 × 1,5","Engine oil":"Λάδι κινητήρα","4.0 L max with filter change · SAE 5W-40, API SL / JASO MA2 · no additives such as molybdenum":"Έως 4,0 L με αλλαγή φίλτρου · SAE 5W-40, API SL / JASO MA2 · χωρίς πρόσθετα όπως μολυβδαίνιο","Oil top-up":"Συμπλήρωση λαδιού","0.8 L at most: the difference between MIN and MAX":"Το πολύ 0,8 L: η διαφορά μεταξύ MIN και MAX","Final drive oil":"Λάδι διαφορικού","SAE 70W-80 hypoid (BMW Hypoid Axle G3)":"SAE 70W-80 hypoid (BMW Hypoid Axle G3)","Final drive oil amount":"Ποσότητα λαδιού διαφορικού","Brake fluid":"Υγρά φρένων","Brake pad wear limit":"Όριο φθοράς τακακιών","1.0 mm of friction material, front and rear. Front wear grooves must stay visible":"1,0 mm υλικό τριβής, μπροστά και πίσω. Οι εγκοπές φθοράς μπροστά πρέπει να φαίνονται","Spark plugs":"Μπουζί","Valve clearance, cold":"Διάκενο βαλβίδων, κρύος κινητήρας","Intake 0.10–0.17 mm · Exhaust 0.34–0.41 mm":"Εισαγωγή 0,10–0,17 mm · Εξαγωγή 0,34–0,41 mm","Oil filter":"Φίλτρο λαδιού","Air filter":"Φίλτρο αέρα","Fuel":"Καύσιμο","Super unleaded 95 RON (E10/E15, max 15 % ethanol). 91 RON possible with less power":"Αμόλυβδη 95 (E10/E15, έως 15 % αιθανόλη). Με 91 γίνεται, με λιγότερη δύναμη","Tank":"Ρεζερβουάρ","About 20 L, reserve about 4 L":"Περίπου 20 L, ρεζέρβα περίπου 4 L","Front tyre":"Μπροστινό λάστιχο","120/70 R 19 on 3.00 × 19 rim · load index at least 60 · speed V":"120/70 R 19 σε ζάντα 3.00 × 19 · δείκτης φορτίου τουλάχιστον 60 · ταχύτητα V","Rear tyre":"Πίσω λάστιχο","170/60 R 17 on 4.50 × 17 rim · load index at least 72 · speed V":"170/60 R 17 σε ζάντα 4.50 × 17 · δείκτης φορτίου τουλάχιστον 72 · ταχύτητα V","Tyre pressure, cold":"Πίεση λάστιχων, κρύα","Front 2.5 bar · Rear 2.9 bar":"Μπροστά 2,5 bar · Πίσω 2,9 bar","Front brake":"Μπροστινό φρένο","Twin floating discs, 4-piston radial calipers, sintered pads":"Διπλά πλευστά δισκόφρενα, ακτινικές δαγκάνες 4 εμβόλων, μεταλλικά τακάκια","Rear brake":"Πίσω φρένο","Single disc, 2-piston floating caliper, sintered pads":"Ένα δισκόφρενο, πλευστή δαγκάνα 2 εμβόλων, μεταλλικά τακάκια","Coolant level":"Στάθμη ψυκτικού","Between MIN and MAX on the expansion tank, engine cold":"Μεταξύ MIN και MAX στο δοχείο διαστολής, με κρύο κινητήρα","1,254 cc boxer, ShiftCam · 100 kW at 7,750 rpm · 143 Nm at 6,250 rpm":"Boxer 1.254 cc, ShiftCam · 100 kW στις 7.750 στροφές · 143 Nm στις 6.250 στροφές","Idle speed":"Ρελαντί","1,050 rpm, engine warm":"1.050 στροφές, ζεστός κινητήρας","Battery":"Μπαταρία","AGM 12 V 12 Ah (HP lithium battery: 12 V 10 Ah)":"AGM 12 V 12 Ah (μπαταρία λιθίου HP: 12 V 10 Ah)","Spring travel, Style HP":"Διαδρομή ανάρτησης, Style HP","Front 210 mm · Rear 220 mm":"Μπροστά 210 mm · Πίσω 220 mm","Weight":"Βάρος","249 kg ready to ride (90 % fuel) · 465 kg permitted total · 216 kg payload":"249 kg έτοιμη για δρόμο (90 % καύσιμο) · 465 kg μέγιστο συνολικό · 216 kg ωφέλιμο φορτίο","Turn indicator bulbs":"Λάμπες φλας","RY10W 12 V 10 W (LED if fitted)":"RY10W 12 V 10 W (LED αν υπάρχουν)","Engine number":"Αριθμός κινητήρα","Crankcase, bottom right, below the starter motor":"Στο κάρτερ, κάτω δεξιά, κάτω από τη μίζα","VIN":"VIN","Frame, front right on the steering head":"Στο σασί, μπροστά δεξιά στο λαιμό","Fuse carrier, slot 1":"Ασφαλειοθήκη, θέση 1","Instrument cluster, alarm (DWA), ignition lock, diagnostic socket":"Όργανα, συναγερμός (DWA), διακόπτης, πρίζα διάγνωσης","Fuse carrier, slot 2":"Ασφαλειοθήκη, θέση 2","Left handlebar switch, tyre pressure control (RDC)":"Αριστερός διακόπτης τιμονιού, έλεγχος πίεσης ελαστικών (RDC)","Fuse holder":"Θήκη ασφάλειας","Alternator voltage regulator":"Ρυθμιστής τάσης γεννήτριας","Holds the blade. Also the lever for the oil filler cap":"Κρατά τη μύτη. Χρησιμεύει και ως μοχλός για την τάπα λαδιού","Reversible blade":"Αναστρέψιμη μύτη","Phillips PH1 and Torx T25: indicator bulbs, battery cover":"Σταυρός PH1 και Torx T25: λάμπες φλας, κάλυμμα μπαταρίας","Open-end spanner 8 / 10":"Γερμανοκλειδο 8 / 10","Battery removal":"Βγάλσιμο μπαταρίας","Open-end spanner 14":"Γερμανοκλειδο 14","Mirror arm":"Βραχίονας καθρέφτη","BMW service (standard scope)":"Service BMW (βασικό)","Engine oil and filter":"Λάδι και φίλτρο κινητήρα","Valve clearance check":"Έλεγχος βαλβίδων","Replace spark plugs":"Αλλαγή μπουζί","Replace air filter":"Αλλαγή φίλτρου αέρα","Check or replace air filter":"Έλεγχος ή αλλαγή φίλτρου αέρα","Brake fluid, whole system":"Υγρά φρένων, όλο το σύστημα","12 then 24":"12 μετά 24","4.0 L SAE 5W-40, API SL / JASO MA2, new filter. BMW: every 10,000 km or yearly.":"4,0 L SAE 5W-40, API SL / JASO MA2, καινούργιο φίλτρο. BMW: κάθε 10.000 km ή κάθε χρόνο.","Yearly: diagnosis, clutch, brake lines, pads and discs, fluid levels, coolant, stands, tyres, spoke tension, lights, battery.":"Κάθε χρόνο: διάγνωση, συμπλέκτης, σωληνάκια φρένων, τακάκια και δισκόφρενα, στάθμες υγρών, ψυκτικό, σταντ, λάστιχα, τάνυση ακτίνων, φώτα, μπαταρία.","SAE 70W-80 hypoid. BMW: every 20,000 km or 2 years.":"SAE 70W-80 hypoid. BMW: κάθε 20.000 km ή 2 χρόνια.","BMW: every 20,000 km. Intake 0.10–0.17 mm, exhaust 0.34–0.41 mm (other sources).":"BMW: κάθε 20.000 km. Εισαγωγή 0,10–0,17 mm, εξαγωγή 0,34–0,41 mm (άλλες πηγές).","2 × NGK LMAR8AI-10. BMW: every 20,000 km.":"2 × NGK LMAR8AI-10. BMW: κάθε 20.000 km.","Air filter replace":"Αλλαγή φίλτρου αέρα","BMW: replace every 20,000 km. Yours is a K&N: clean and oil it instead.":"BMW: αλλαγή κάθε 20.000 km. Το δικό σου είναι K&N: το καθαρίζεις και το λαδώνεις.","Air filter check":"Έλεγχος φίλτρου αέρα","BMW: check or replace every 10,000 km, yearly when riding off-road.":"BMW: έλεγχος ή αλλαγή κάθε 10.000 km, κάθε χρόνο αν πηγαίνεις εκτός δρόμου.","DOT 4, whole system. BMW: first after one year, then every two years.":"DOT 4, όλο το σύστημα. BMW: πρώτη φορά μετά από έναν χρόνο, μετά κάθε δύο χρόνια.","Brake pads and discs check":"Έλεγχος τακακιών και δισκόφρενων","Wear limit 1.0 mm friction material. Front wear grooves must stay visible.":"Όριο φθοράς 1,0 mm υλικό τριβής. Οι εγκοπές φθοράς μπροστά πρέπει να φαίνονται.","Driveshaft check and spline grease":"Έλεγχος καρντάν και γράσο στα γρανάζια","Not in the rider's manual. Owner sources suggest it with the final drive oil.":"Δεν είναι στο manual. Ιδιοκτήτες το προτείνουν μαζί με το λάδι διαφορικού.","BMW parts catalogue":"Κατάλογος ανταλλακτικών BMW","BMW rider's manual":"Manual αναβάτη BMW","Oil level sight glass":"Παραθυράκι στάθμης λαδιού","Upper mark":"Πάνω ένδειξη","Lower mark":"Κάτω ένδειξη","Torx end of the reversible blade":"Μύτη Torx της αναστρέψιμης μύτης","Toolkit screwdriver handle":"Λαβή κατσαβιδιού εργαλειοθήκης","Oil filler cap, turn anti-clockwise":"Τάπα συμπλήρωσης λαδιού, γυρίζει αριστερόστροφα","Sensor cable clip, upper":"Κλιπ καλωδίου αισθητήρα, πάνω","Sensor cable clip, lower":"Κλιπ καλωδίου αισθητήρα, κάτω","Wheel speed sensor bolt · 8 Nm":"Βίδα αισθητήρα ταχύτητας · 8 Nm","Caliper mounting bolts · 38 Nm":"Βίδες στήριξης δαγκάνας · 38 Nm","Axle bolt, left · 30 Nm":"Βίδα άξονα, αριστερά · 30 Nm","Left axle clamping screw · 19 Nm":"Αριστερή βίδα σύσφιξης άξονα · 19 Nm","Right axle clamping screw · 19 Nm":"Δεξιά βίδα σύσφιξης άξονα · 19 Nm","Spacer bush, left side of the hub":"Αποστάτης, αριστερή πλευρά της πλήμνης","Rear wheel bolts · 60 Nm, crosswise":"Βίδες πίσω τροχού · 60 Nm, σταυρωτά","Look at the front pads here, between wheel and fork":"Κοίτα τα μπροστινά τακάκια εδώ, ανάμεσα σε τροχό και πιρούνι","Wear grooves must stay visible":"Οι εγκοπές φθοράς πρέπει να φαίνονται","Look at the rear pads here":"Κοίτα τα πίσω τακάκια εδώ","At least 1.0 mm of friction material":"Τουλάχιστον 1,0 mm υλικό τριβής","Level must not drop below this":"Η στάθμη δεν πρέπει να πέσει κάτω από εδώ","Level between the marks, engine cold":"Στάθμη ανάμεσα στις ενδείξεις, κρύος κινητήρας","Side trim panel screws":"Βίδες πλαϊνού καλύμματος","Screws":"Βίδες","Clamp":"Κλιπ","Slots for the panel tabs":"Εγκοπές για τα δόντια του καλύμματος","Centre trim screw, front":"Βίδα κεντρικού καλύμματος, μπροστά","Centre trim screw, rear":"Βίδα κεντρικού καλύμματος, πίσω","Side cover screws":"Βίδες πλαϊνών καλυμμάτων","Side covers, both sides":"Πλαϊνά καλύμματα, και οι δύο πλευρές","Air filter cover screws":"Βίδες καπακιού φίλτρου αέρα","Air filter cover":"Καπάκι φίλτρου αέρα","Frame":"Πλαίσιο","Air filter element":"Φίλτρο αέρα (στοιχείο)","Tank cover":"Κάλυμμα ρεζερβουάρ","Retaining lugs":"Προεξοχές συγκράτησης","Holder must engage in the lugs":"Η υποδοχή πρέπει να κουμπώσει στις προεξοχές","Battery cover screw":"Βίδα καλύμματος μπαταρίας","Ease the cover forward here":"Τράβηξε το κάλυμμα μπροστά εδώ","Work the cover up here":"Σήκωσε το κάλυμμα από εδώ","Battery negative lead":"Αρνητικός πόλος μπαταρίας","Rubber strap":"Λαστιχένιος ιμάντας","Retaining panel":"Πλαίσιο συγκράτησης","Battery positive lead":"Θετικός πόλος μπαταρίας","Retaining plate mountings":"Υποδοχές πλάκας συγκράτησης","Push under the battery here":"Σπρώξε κάτω από την μπαταρία εδώ","Connector, pull off":"Φις, τράβηξέ το","Fuse slot 1 · 10 A":"Θέση ασφάλειας 1 · 10 A","Fuse slot 2 · 7.5 A":"Θέση ασφάλειας 2 · 7,5 A","Alternator regulator fuse · 50 A":"Ασφάλεια ρυθμιστή τάσης · 50 A","Label on the rim: shows where the RDC sensor sits":"Ετικέτα στη ζάντα: δείχνει πού είναι ο αισθητήρας RDC","Reversible blade PH1 / T25":"Αναστρέψιμη μύτη PH1 / T25","Tightening order":"Σειρά σφιξίματος","My work":"Δική μου δουλειά","Dealer":"Αντιπροσωπεία","Parts and oil":"Ανταλλακτικά και λάδια","Tyres":"Λάστιχα","OK":"OK","Soon":"Σύντομα","Due":"Εκπρόθεσμο","No record":"Χωρίς καταγραφή","Crosswise: 1 → 2 → 3 → 4 → 5 · 60 Nm":"Σταυρωτά: 1 → 2 → 3 → 4 → 5 · 60 Nm","INTAKE":"ΕΙΣΑΓΩΓΗ","EXHAUST":"ΕΞΑΓΩΓΗ","Add a photo of your bike":"Βάλε φωτογραφία της μηχανής σου","Odometer":"Χιλιόμετρα","Update km":"Νέα km","Next up":"Επόμενο","Spent":"Έξοδα","Per km":"Ανά km","Service status":"Κατάσταση service","All":"Όλα","No record yet. Add when it was last done.":"Δεν υπάρχει καταγραφή. Πρόσθεσε πότε έγινε τελευταία φορά.","Home":"Αρχική","Service":"Service","Costs":"Έξοδα","Manual":"Οδηγίες","Undo":"Αναίρεση","Close":"Κλείσιμο","Settings":"Ρυθμίσεις","Add":"Προσθήκη","Checks and history":"Έλεγχοι και ιστορικό","What is due":"Τι πρέπει να γίνει","Intervals follow the BMW schedule for the R 1250 GS: small service every 10,000 km or yearly, big service every 20,000 km. You can change them in Settings.":"Τα διαστήματα ακολουθούν το πρόγραμμα της BMW για την R 1250 GS: μικρό service κάθε 10.000 km ή κάθε χρόνο, μεγάλο κάθε 20.000 km. Τα αλλάζεις στις Ρυθμίσεις.","Changes, kilometres, cost":"Αλλαγές, χιλιόμετρα, κόστος","Pressure front, cold":"Πίεση μπροστά, κρύο","Pressure rear, cold":"Πίεση πίσω, κρύο","All tyres":"Όλα τα λάστιχα","On bike":"Στη μηχανή","km done":"km έκανε","Replaced":"Άλλαξε","No tyre recorded":"Δεν υπάρχει λάστιχο","Everything spent on the bike":"Όλα τα έξοδα της μηχανής","Running costs":"Έξοδα χρήσης","With purchase":"Μαζί με την αγορά","By type":"Ανά είδος","By year":"Ανά χρόνο","Guides, torques, specifications":"Οδηγοί, ροπές, προδιαγραφές","Step by step guides":"Οδηγοί βήμα βήμα","BMW manual + other":"Manual BMW + άλλες","BMW manual":"Manual BMW","Other sources":"Άλλες πηγές","Maintenance schedule":"Πρόγραμμα συντήρησης","Time":"Χρόνος","Tightening torques":"Ροπές σύσφιξης","Fluids and specifications":"Υγρά και προδιαγραφές","Fuses":"Ασφάλειες","On-board toolkit":"Εργαλειοθήκη","Green tags come from your BMW rider's manual. Amber tags come from other published sources: confirm them before you rely on them. Pictures: BMW rider's manual and BMW parts catalogue, for your own use.":"Οι πράσινες ετικέτες είναι από το manual της BMW. Οι πορτοκαλί είναι από άλλες πηγές: επιβεβαίωσέ τες πριν βασιστείς σε αυτές. Εικόνες: manual και κατάλογος ανταλλακτικών BMW, για δική σου χρήση.","Search: oil, 60 Nm, frena, fuse":"Αναζήτηση: λάδι, 60 Nm, φρένα, ασφάλεια","Open the BMW rider's manual":"Άνοιξε το manual της BMW","My bike":"Η μηχανή μου","Name":"Όνομα","Year":"Χρονολογία","Description":"Περιγραφή","Plate":"Πινακίδα","First registration":"Πρώτη άδεια","Frame number (VIN)":"Αριθμός πλαισίου (VIN)","Bought on":"Ημερομηνία αγοράς","Price (€)":"Τιμή (€)","Kilometres when bought":"Χιλιόμετρα στην αγορά","Link to the BMW rider's manual (PDF)":"Σύνδεσμος για το manual της BMW (PDF)","Use my own photo":"Βάλε δική μου φωτογραφία","Back to the drawing":"Πίσω στο σχέδιο","Save bike details":"Αποθήκευση στοιχείων","Service history PDF":"PDF ιστορικού service","Create PDF of the full history":"Δημιουργία PDF με όλο το ιστορικό","GitHub sync":"Συγχρονισμός GitHub","Saves your data in your private repository, so it is safe and shows on every phone.":"Σώζει τα δεδομένα σου στο ιδιωτικό σου repository, ώστε να είναι ασφαλή και να φαίνονται σε κάθε κινητό.","Only for the version on GitHub Pages. Inside Claude it is not needed and cannot connect.":"Μόνο για την έκδοση στο GitHub Pages. Μέσα στο Claude δεν χρειάζεται και δεν μπορεί να συνδεθεί.","GitHub user":"Χρήστης GitHub","Data repository":"Repository δεδομένων","Token":"Token","Save and sync now":"Αποθήκευση και συγχρονισμός","Monthly reminder":"Μηνιαία υπενθύμιση","A notification once a month to enter your kilometres, and when the yearly oil change is due. Needs GitHub sync and the app on the Home Screen.":"Ειδοποίηση μία φορά τον μήνα να βάλεις χιλιόμετρα, και όταν πρέπει η ετήσια αλλαγή λαδιού. Θέλει συγχρονισμό GitHub και την εφαρμογή στην αρχική οθόνη.","Day of the month":"Μέρα του μήνα","Turn on notifications":"Ενεργοποίηση ειδοποιήσεων","Service intervals":"Διαστήματα service","Save intervals":"Αποθήκευση διαστημάτων","Backup file":"Αντίγραφο ασφαλείας","Download backup":"Λήψη αντιγράφου","Load backup":"Φόρτωση αντιγράφου","Language":"Γλώσσα","mo":"μήνες","months":"μήνες","Your data is saved with this page in your Claude account and shows on every device where you open it.":"Τα δεδομένα σου σώζονται με αυτή τη σελίδα στον λογαριασμό σου στο Claude και φαίνονται σε κάθε συσκευή που την ανοίγεις.","Update kilometres":"Νέα χιλιόμετρα","Kilometres on the dash":"Χιλιόμετρα στο ταμπλό","Date":"Ημερομηνία","Save":"Αποθήκευση","Earlier readings":"Προηγούμενες ενδείξεις","Delete":"Διαγραφή","New entry":"Νέα καταχώρηση","Edit entry":"Επεξεργασία","Kilometres":"Χιλιόμετρα","Title":"Τίτλος","Where (dealer or shop)":"Πού (αντιπροσωπεία ή συνεργείο)","Work done (resets the reminder)":"Εργασίες (μηδενίζουν την υπενθύμιση)","Parts, oil and labour costs":"Κόστος ανταλλακτικών, λαδιών και εργασίας","Add a line":"Νέα γραμμή","Notes":"Σημειώσεις","e.g. 20,000 km service":"π.χ. service 20.000 km","Optional":"Προαιρετικό","Part or work":"Ανταλλακτικό ή εργασία","Remove":"Αφαίρεση","Delete entry":"Διαγραφή καταχώρησης","New tyre":"Νέο λάστιχο","Edit tyre":"Επεξεργασία λάστιχου","Delete tyre":"Διαγραφή λάστιχου","Front":"Μπροστά","Rear":"Πίσω","Both":"Και τα δύο","Date fitted":"Ημερομηνία τοποθέτησης","Brand":"Μάρκα","Model":"Μοντέλο","Cost with fitting (€). For both tyres, enter the total":"Κόστος με την τοποθέτηση (€). Για δύο λάστιχα, βάλε το σύνολο","e.g. Michelin":"π.χ. Michelin","e.g. Anakee Road":"π.χ. Anakee Road","Interval":"Διάστημα","Last done":"Τελευταία φορά","Due at":"Στα","Due by":"Μέχρι","Log it as done":"Καταχώρησε ότι έγινε","Open the guide":"Άνοιξε τον οδηγό","Pictures not found. On the GitHub version, put the img folder into your private data repository.":"Δεν βρέθηκαν εικόνες. Στην έκδοση GitHub, βάλε τον φάκελο img στο ιδιωτικό repository δεδομένων.","Tap a gold number to see what it is and its torque.":"Πάτα έναν χρυσό αριθμό να δεις τι είναι και τη ροπή του.","Start":"Έναρξη","Next":"Επόμενο","Done":"Τέλος","Press Start to go step by step, or tap a gold number on the picture.":"Πάτα Έναρξη για βήμα βήμα, ή πάτα έναν χρυσό αριθμό στην εικόνα.","Pictures":"Εικόνες","All steps":"Όλα τα βήματα","Tools":"Εργαλεία","Parts":"Ανταλλακτικά","Good to know":"Καλό να ξέρεις","Previous step":"Προηγούμενο βήμα","No service entries yet.":"Δεν υπάρχουν καταχωρήσεις service ακόμα.","Tap + to add your first one.":"Πάτα + για την πρώτη.","No tyres yet.":"Δεν υπάρχουν λάστιχα ακόμα.","Tap + when you fit a new tyre.":"Πάτα + όταν βάζεις καινούργιο λάστιχο.","Nothing spent yet.":"Δεν υπάρχουν έξοδα ακόμα.","Tap + to add a purchase or a dealer visit.":"Πάτα + για αγορά ή επίσκεψη στην αντιπροσωπεία.","Start by entering the kilometres on your dash.":"Ξεκίνα βάζοντας τα χιλιόμετρα από το ταμπλό.","No reading yet":"Δεν υπάρχει ένδειξη","Updated today":"Ενημερώθηκε σήμερα","Updated yesterday":"Ενημερώθηκε χθες","Kilometres saved":"Τα χιλιόμετρα σώθηκαν","Entry saved":"Η καταχώρηση σώθηκε","Tyre saved":"Το λάστιχο σώθηκε","Deleted":"Διαγράφηκε","Reading deleted":"Η ένδειξη διαγράφηκε","Bike details saved":"Τα στοιχεία σώθηκαν","Intervals saved":"Τα διαστήματα σώθηκαν","Backup loaded":"Το αντίγραφο φορτώθηκε","Enter the kilometres":"Βάλε τα χιλιόμετρα","Add a title, some work or a cost":"Βάλε τίτλο, εργασία ή κόστος","This file is not a GS Log backup":"Αυτό το αρχείο δεν είναι αντίγραφο του GS Log","Reading the photo…":"Διαβάζω τη φωτογραφία…","Photo saved":"Η φωτογραφία σώθηκε","This photo could not be read. Try a screenshot of it, or a JPEG.":"Η φωτογραφία δεν διαβάστηκε. Δοκίμασε screenshot της ή JPEG.","The photo shows here but could not be saved in Claude":"Η φωτογραφία φαίνεται εδώ αλλά δεν σώθηκε στο Claude","Creating the PDF…":"Φτιάχνω το PDF…","The file could not be saved here":"Το αρχείο δεν σώθηκε εδώ","Syncing…":"Συγχρονισμός…","Saving…":"Αποθήκευση…","Saved in Claude":"Σώθηκε στο Claude","Not saved in Claude yet. It is kept in this browser.":"Δεν σώθηκε ακόμα στο Claude. Κρατιέται σε αυτόν τον browser.","The saved data could not be reached":"Τα σωσμένα δεδομένα δεν είναι διαθέσιμα","No connection. Saved on this phone.":"Χωρίς σύνδεση. Σώθηκε σε αυτό το κινητό.","Fill in user, repository and token":"Συμπλήρωσε χρήστη, repository και token","GitHub did not accept the token":"Το GitHub δεν δέχτηκε το token","Notifications are blocked for this app in the phone settings.":"Οι ειδοποιήσεις είναι κλειστές για την εφαρμογή στις ρυθμίσεις του κινητού.","Open the app from the Home Screen icon to use notifications.":"Άνοιξε την εφαρμογή από το εικονίδιο στην αρχική οθόνη για ειδοποιήσεις.","Set up GitHub sync first.":"Ρύθμισε πρώτα τον συγχρονισμό GitHub.","Working…":"Περίμενε…","Service history":"Ιστορικό service","Service and repairs":"Service και επισκευές","Current service status":"Τρέχουσα κατάσταση service","Odometer readings":"Ενδείξεις χιλιομέτρων","Km":"Km","Type":"Είδος","Work and parts":"Εργασίες και ανταλλακτικά","Cost":"Κόστος","Fitted":"Τοποθέτηση","Position":"Θέση","Tyre":"Λάστιχο","Km done":"Km έκανε","Item":"Εργασία","Status":"Κατάσταση","None":"Κανένα","(on bike)":"(στη μηχανή)","Engine oil and filter, Brake fluid":"Λάδι και φίλτρο κινητήρα, Υγρά φρένων"};
+const TPLS=[["Updated {n} days ago","Ενημερώθηκε πριν από {n} μέρες"],["Kilometres last updated {n} days ago. Time for a new reading.","Τα χιλιόμετρα ενημερώθηκαν πριν από {n} μέρες. Ώρα για νέα ένδειξη."],["A year has passed since the last oil change ({d}). Change the engine oil and filter.","Πέρασε ένας χρόνος από την τελευταία αλλαγή λαδιού ({d}). Άλλαξε λάδι και φίλτρο κινητήρα."],["{n} km over","{n} km εκπρόθεσμο"],["in {n} km","σε {n} km"],["{n} days over","{n} μέρες εκπρόθεσμο"],["in {n} days","σε {n} μέρες"],["by {d}","μέχρι {d}"],["History ({n})","Ιστορικό ({n})"],["last one did {n} km","το προηγούμενο έκανε {n} km"],["since {d}","από {d}"],["Fitted {d} at {n} km","Μπήκε {d} στα {n} km"],["removed {d}","βγήκε {d}"],["Front · {x}","Μπροστά · {x}"],["Rear · {x}","Πίσω · {x}"],["Front tyre · {x}","Μπροστινό λάστιχο · {x}"],["Rear tyre · {x}","Πίσω λάστιχο · {x}"],["Bought {d} at {n} km","Αγοράστηκε {d} στα {n} km"],["Bought {d}","Αγοράστηκε {d}"],["Whichever comes first, km or time. * yearly only when riding off-road. Gold column: where your bike is now ({n} km).","Ό,τι έρθει πρώτο, χιλιόμετρα ή χρόνος. * κάθε χρόνο μόνο αν πηγαίνεις εκτός δρόμου. Χρυσή στήλη: πού είναι τώρα η μηχανή σου ({n} km)."],["Version {n}","Έκδοση {n}"],["About {n} min","Περίπου {n} λεπτά"],["About 2 h","Περίπου 2 ώρες"],["{n} steps","{n} βήματα"],["Step {n} of {m}","Βήμα {n} από {m}"],["Step {n}","Βήμα {n}"],["Highlighted: {x}","Επιλεγμένα: {x}"],["Tool: {x}","Εργαλείο: {x}"],["Lower than your last reading ({n} km). Tap Save again to keep it.","Λιγότερα από την τελευταία ένδειξη ({n} km). Πάτα ξανά Αποθήκευση για να μείνει."],["Synced {t}","Συγχρονίστηκε {t}"],["GitHub error {n}","Σφάλμα GitHub {n}"],["On. Reminder on day {n} of each month.","Ενεργό. Υπενθύμιση στις {n} κάθε μήνα."],["Nothing found for \"{x}\".","Δεν βρέθηκε τίποτα για \"{x}\"."],["Done: {x}","Έγινε: {x}"],["Note: {x}","Σημείωση: {x}"],["Created {d} with GS 1250 Service Log.","Δημιουργήθηκε {d} με το GS 1250 Service Log."],["{x} · Service history","{x} · Ιστορικό service"],["Bought {d} at {n} km · €{p}","Αγοράστηκε {d} στα {n} km · €{p}"],["{n} km","{n} km"],["{a} / {b} months","{a} / {b} μήνες"],["{n} months","{n} μήνες"],["{n} mo","{n} μήνες"]].map(([en,el])=>{const keys=[];const re=new RegExp('^'+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{(\w+)\\\}/g,(m,k)=>{keys.push(k);return '(.+?)'})+'$');return{re,keys,el}});
+function tr(t,depth){depth=depth||0;if(ELD[t]!=null)return ELD[t];
+  for(const p of TPLS){const m=t.match(p.re);if(m){let out=p.el;p.keys.forEach((k,i)=>{const v=m[i+1];const sub=depth<2?tr(v,depth+1):null;out=out.replace('{'+k+'}',sub!=null?sub:v)});return out}}
+  if(t.includes(' · ')){const ps=t.split(' · '),tp=ps.map(x=>tr(x,depth+1));if(tp.some(x=>x!=null))return ps.map((x,i)=>tp[i]!=null?tp[i]:x).join(' · ')}
+  if(t.includes(', ')){const ps=t.split(', '),tp=ps.map(x=>ELD[x]);if(tp.every(x=>x!=null))return tp.join(', ')}
+  return null}
+function T(s){if(LANG!=='el'||s==null)return s;s=String(s);const t=s.trim();if(!t)return s;const r=tr(t);return r==null?s:s.replace(t,r)}
+function userSet(){const U=new Set();const a=v=>{if(v)U.add(String(v).trim())};
+  S.entries.forEach(e=>{a(e.title);a(e.where);a(e.note);(e.items||[]).forEach(i=>a(i.t))});S.tyres.forEach(t=>{a(t.brand);a(t.model);a(t.note);a([t.brand,t.model].filter(Boolean).join(' '))});
+  ['name','trim','plate','vin'].forEach(k=>a(S.bike[k]));return U}
+function translateDOM(root){if(LANG!=='el'||!root)return;const U=userSet();
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;const list=[];while(n=w.nextNode())list.push(n);
+  for(const n of list){const v=n.nodeValue,t=v.trim();if(!t||!/[A-Za-z]/.test(t)||U.has(t))continue;const pe=n.parentNode;if(pe&&pe.closest&&pe.closest('script,style,textarea,.nt'))continue;const r=tr(t);if(r!=null)n.nodeValue=v.replace(t,r)}
+  root.querySelectorAll('[placeholder],[aria-label]').forEach(e=>['placeholder','aria-label'].forEach(at=>{const v=e.getAttribute(at);if(v&&!U.has(v.trim())){const r=tr(v.trim());if(r!=null)e.setAttribute(at,r)}}))}
+const LOC=()=>LANG==='el'?'el-GR':'en-GB';
+const nrm=x=>String(x==null?'':x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+
+/* ---------- service items (BMW schedule for the R 1250 GS) ---------- */
+const ITEMS=[
+ {id:'oil',n:'Engine oil and filter',km:10000,mo:12,g:'g-oil',d:'4.0 L SAE 5W-40, API SL / JASO MA2, new filter. BMW: every 10,000 km or yearly.'},
+ {id:'insp',n:'BMW service (standard scope)',km:0,mo:12,g:'g-brakes',d:'Yearly: diagnosis, clutch, brake lines, pads and discs, fluid levels, coolant, stands, tyres, spoke tension, lights, battery.'},
+ {id:'fd',n:'Final drive oil',km:20000,mo:24,g:'g-fd',d:'SAE 70W-80 hypoid. BMW: every 20,000 km or 2 years.'},
+ {id:'valves',n:'Valve clearance check',km:20000,mo:0,g:'g-plugs',d:'BMW: every 20,000 km. Intake 0.10–0.17 mm, exhaust 0.34–0.41 mm (other sources).'},
+ {id:'plugs',n:'Spark plugs',km:20000,mo:0,g:'g-plugs',d:'2 × NGK LMAR8AI-10. BMW: every 20,000 km.'},
+ {id:'air',n:'Air filter replace',km:20000,mo:0,g:'g-air',d:'BMW: replace every 20,000 km. Yours is a K&N: clean and oil it instead.'},
+ {id:'aircheck',n:'Air filter check',km:10000,mo:0,g:'g-air',d:'BMW: check or replace every 10,000 km, yearly when riding off-road.'},
+ {id:'bfluid',n:'Brake fluid',km:0,mo:24,d:'DOT 4, whole system. BMW: first after one year, then every two years.'},
+ {id:'pads',n:'Brake pads and discs check',km:10000,mo:12,g:'g-brakes',d:'Wear limit 1.0 mm friction material. Front wear grooves must stay visible.'},
+ {id:'shaft',n:'Driveshaft check and spline grease',km:20000,mo:0,d:'Not in the rider\'s manual. Owner sources suggest it with the final drive oil.'}
+];
+const KIND={diy:'My work',dealer:'Dealer',parts:'Parts and oil'};
+
+/* ---------- state ---------- */
+let lowOk=null,S=load(), tab='home', sub={service:'status',manual:''}, undo=null, q='';
+function blank(){return{v:1,updated:0,bike:{name:'R 1250 GS',trim:'HP · gold rims · Akrapovič',year:'',plate:'',vin:'',reg:''},odo:[],entries:[],tyres:[],iv:{},day:1}}
+function load(){try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.v)return Object.assign(blank(),s)}catch(e){}return blank()}
+function persist(){localStorage.setItem(LS,JSON.stringify(S))}
+function mutate(fn,msg){undo=JSON.stringify(S);fn();S.updated=Date.now();persist();render();if(msg)toast(msg,true);queueSync()}
+function curKm(){let m=0;for(const a of [S.odo,S.entries,S.tyres])for(const r of a)if(r.km>m)m=r.km;return m}
+function lastOdo(){let l=null;for(const a of [S.odo,S.entries,S.tyres])for(const r of a)if(r.km!=null&&(!l||r.d>l.d))l=r;return l}
+function lastDone(id){let l=null;for(const e of S.entries)if(((e.tasks||[]).includes(id)||(id==='aircheck'&&(e.tasks||[]).includes('air')))&&(!l||e.d>l.d||(e.d===l.d&&e.km>l.km)))l=e;return l}
+function iv(it){const o=S.iv[it.id]||{};return{km:o.km??it.km,mo:o.mo??it.mo}}
+function stat(it){
+  const L=lastDone(it.id),I=iv(it),cur=curKm(),t=iso();
+  if(!L)return{state:'unknown',pct:0,L:null,I};
+  const kmLeft=I.km&&L.km!=null?L.km+I.km-cur:null, dueDate=I.mo?addMo(L.d,I.mo):null, dLeft=dueDate?days(t,dueDate):null;
+  const pct=Math.max(I.km&&L.km!=null?(cur-L.km)/I.km:0, I.mo?days(L.d,t)/(I.mo*30.44):0);
+  const state=(kmLeft!=null&&kmLeft<=0)||(dLeft!=null&&dLeft<=0)?'due':(kmLeft!=null&&kmLeft<=1000)||(dLeft!=null&&dLeft<=30)?'soon':'ok';
+  return{state,pct,L,I,kmLeft,dueDate,dLeft,dueKm:I.km&&L.km!=null?L.km+I.km:null};
+}
+function statText(s){
+  if(s.state==='unknown')return'No record yet. Add when it was last done.';
+  const p=[];
+  if(s.kmLeft!=null)p.push(s.kmLeft<=0?km(-s.kmLeft)+' km over':'in '+km(s.kmLeft)+' km');
+  if(s.dLeft!=null)p.push(s.dLeft<=0?(-s.dLeft)+' days over':s.dLeft>60?'by '+fd(s.dueDate):'in '+s.dLeft+' days');
+  return p.join(' · ');
+}
+const ORDER={due:0,soon:1,unknown:2,ok:3};
+function sorted(){return ITEMS.map(it=>({it,s:stat(it)})).sort((a,b)=>ORDER[a.s.state]-ORDER[b.s.state]||b.s.pct-a.s.pct)}
+const PL={ok:'OK',soon:'Soon',due:'Due',unknown:'No record'};
+function entryTotal(e){return(e.items||[]).reduce((a,i)=>a+(i.c||0),0)}
+function costs(){
+  const c=S.entries.map(e=>({d:e.d,km:e.km,t:e.title||KIND[e.kind],cat:KIND[e.kind],k:e.kind,c:entryTotal(e)})).filter(x=>x.c>0);
+  for(const t of S.tyres)if(t.cost)c.push({d:t.d,km:t.km,t:(t.pos==='F'?'Front':'Rear')+' tyre · '+[t.brand,t.model].filter(Boolean).join(' '),cat:'Tyres',k:'tyre',c:t.cost});
+  return c.sort((a,b)=>b.d.localeCompare(a.d));
+}
+function tyreInfo(t){
+  const next=S.tyres.filter(x=>x.pos===t.pos&&(x.d>t.d||(x.d===t.d&&x.km>t.km))).sort((a,b)=>a.d.localeCompare(b.d)||a.km-b.km)[0];
+  const end=next?next.km:curKm(), done=Math.max(0,end-t.km);
+  return{done,active:!next,endD:next?next.d:null,cpk:t.cost&&done>0?t.cost/done:null};
+}
+
+/* ---------- icons ---------- */
+const IC={
+ home:'<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/>',
+ service:'<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L3.5 17.5l3 3 5.7-5.7a4 4 0 0 0 5.3-5.3L15 12l-3-3z"/>',
+ tyres:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v5.8M12 15.2V21M3 12h5.8M15.2 12H21"/>',
+ costs:'<path d="M17.5 6.5A6.5 6.5 0 1 0 17.5 17.5"/><path d="M4 10.3h9M4 13.7h9"/>',
+ manual:'<path d="M5 4.5h10.5A2.5 2.5 0 0 1 18 7v12.5H7.5A2.5 2.5 0 0 1 5 17z"/><path d="M5 17a2.5 2.5 0 0 1 2.5-2.5H18M9 8.5h5"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'
+};
+const TABS=[['home','Home'],['service','Service'],['tyres','Tyres'],['costs','Costs'],['manual','Manual']];
+
+/* ---------- hero illustration: stylised adventure bike, original drawing ---------- */
+function wheel(cx,cy,r){
+  let sp='';for(let i=0;i<20;i++){const a=i*Math.PI/10,b=a+(i%2?.42:-.42),ri=r*.2,ro=r*.72;
+    sp+=`<line x1="${(cx+Math.cos(a)*ri).toFixed(1)}" y1="${(cy+Math.sin(a)*ri).toFixed(1)}" x2="${(cx+Math.cos(b)*ro).toFixed(1)}" y2="${(cy+Math.sin(b)*ro).toFixed(1)}"/>`}
+  let tr='';for(let i=0;i<30;i++){const a=i*Math.PI/15;tr+=`<line x1="${(cx+Math.cos(a)*(r-3)).toFixed(1)}" y1="${(cy+Math.sin(a)*(r-3)).toFixed(1)}" x2="${(cx+Math.cos(a)*(r+2)).toFixed(1)}" y2="${(cy+Math.sin(a)*(r+2)).toFixed(1)}"/>`}
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#0c0d0f"/><circle cx="${cx}" cy="${cy}" r="${r-1}" fill="none" stroke="#1d1f23" stroke-width="15"/>
+  <g class="spin"><circle cx="${cx}" cy="${cy}" r="${r+3}" fill="none"/><g stroke="#23262b" stroke-width="5">${tr}</g>
+  <circle cx="${cx}" cy="${cy}" r="${r*.44}" fill="none" stroke="#6d727c" stroke-width="5" stroke-dasharray="3 5" opacity=".9"/>
+  <g stroke="url(#gd)" stroke-width="1.5">${sp}</g></g>
+  <circle cx="${cx}" cy="${cy}" r="${r*.745}" fill="none" stroke="url(#gd)" stroke-width="6.5"/>
+  <circle cx="${cx}" cy="${cy}" r="${r*.2}" fill="#2a2d33" stroke="url(#gd)" stroke-width="2.5"/>`;
+}
+function heroSVG(){return `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+ <linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe9b4"/><stop offset=".5" stop-color="#d9b25f"/><stop offset="1" stop-color="#9c7526"/></linearGradient>
+ <radialGradient id="hz" cx=".72" cy=".55" r=".7"><stop offset="0" stop-color="#d9b25f" stop-opacity=".22"/><stop offset="1" stop-color="#d9b25f" stop-opacity="0"/></radialGradient>
+ <linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0b0d" stop-opacity="0"/><stop offset="1" stop-color="#0a0b0d"/></linearGradient>
+ <linearGradient id="fx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a0b0d"/><stop offset=".55" stop-color="#0a0b0d" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="640" height="380" fill="url(#hz)" class="glow"/>
+<g transform="translate(455 205) scale(3.1)" style="--spd:14s">${wheel(0,0,58)}</g>
+<rect width="640" height="380" fill="url(#fx)"/><rect y="280" width="640" height="100" fill="url(#fl)"/>
+</svg><button class="btn sec sm" data-act="photo" style="position:absolute;left:16px;bottom:34px">Add a photo of your bike</button>`}
+
+/* ---------- render ---------- */
+function ring(pct,state,label){const c=2*Math.PI*31,p=Math.min(1,Math.max(0,pct));
+  return `<div class="ring"><svg viewBox="0 0 74 74"><circle class="t" cx="37" cy="37" r="31"/><circle class="p c-${state}" cx="37" cy="37" r="31" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-off="${c*(1-p)}"/></svg><b class="num">${label}</b></div>`}
+function bar(pct,state){return `<div class="bar"><i class="c-${state}" data-w="${Math.min(100,Math.max(3,pct*100))}"></i></div>`}
+function animate(){requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  $$('.bar i').forEach(e=>e.style.width=e.dataset.w+'%');$$('.ring .p').forEach(e=>e.style.strokeDashoffset=e.dataset.off);
+  $$('[data-count]').forEach(e=>{const to=+e.dataset.count,t0=performance.now(),from=Math.max(0,to-Math.min(to,1500));
+    const f=t=>{const k=Math.min(1,(t-t0)/900),v=from+(to-from)*(1-Math.pow(1-k,3));e.firstChild.nodeValue=km(v);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)});
+}))}
+function render(){
+  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button class="${tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}</button>`).join('');
+  const v=$('#view'),keep=v.dataset.tab===tab?v.scrollTop:0;v.dataset.tab=tab;
+  v.innerHTML=({home:vHome,service:vService,tyres:vTyres,costs:vCosts,manual:vManual})[tab]();
+  v.scrollTop=keep;$('#fab').hidden=!(tab==='service'||tab==='tyres'||tab==='costs');translateDOM($('#app'));animate();
+}
+function head(t,s){return `<div class="top"><div><div class="eyebrow">${esc(s)}</div><h1 style="margin-top:4px">${esc(t)}</h1></div></div>`}
+
+function vHome(){
+  const cur=curKm(),lo=lastOdo(),age=lo?days(lo.d,iso()):null,list=sorted(),top=list[0],C=costs(),tot=C.reduce((a,c)=>a+c.c,0);
+  const yr=String(new Date().getFullYear()),ty=C.filter(c=>c.d.startsWith(yr)).reduce((a,c)=>a+c.c,0);
+  const firstKm=S.bike.purchase&&S.bike.purchase.km!=null?S.bike.purchase.km:Math.min(...[...S.odo,...S.entries,...S.tyres].map(r=>r.km).filter(x=>x!=null),cur),ridden=cur-firstKm;
+  const photo=localStorage.getItem(PH),sync=cfg().token||cdb;
+  let alerts='';
+  if(!cur)alerts+=`<div class="banner info">Start by entering the kilometres on your dash.</div>`;
+  else if(age>=30)alerts+=`<div class="banner warn">Kilometres last updated ${age} days ago. Time for a new reading.</div>`;
+  const oil=stat(ITEMS[0]);
+  if(oil.state==='due'&&oil.dLeft!=null&&oil.dLeft<=0)alerts+=`<div class="banner bad">A year has passed since the last oil change (${fd(oil.L.d)}). Change the engine oil and filter.</div>`;
+  return `<div class="top"><div><div class="eyebrow">${esc(S.bike.trim)}</div><h1 style="margin-top:4px">${esc(S.bike.name)}</h1><div class="stripe"><i></i><i></i><i></i></div></div>
+   <button class="iconbtn" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24">${IC.gear}</svg><span class="dot ${sync?syncState:''}" id="sdot"></span></button></div>
+  <div class="hero">${photo?`<img src="${photo}" alt="My bike">`:heroSVG()}</div>
+  <div class="stack in" style="margin-top:-18px;position:relative">
+   <div class="card"><div class="row between"><div><div class="eyebrow">Odometer</div>
+     <div class="odo" style="margin-top:8px"><span data-count="${cur}">${km(cur)}</span><small>KM</small></div>
+     <div class="small mute" style="margin-top:8px">${lo?'Updated '+(age===0?'today':age===1?'yesterday':age+' days ago'):'No reading yet'}</div></div>
+     <button class="btn pri" data-act="odo">Update km</button></div></div>
+   ${alerts}
+   ${top?`<button class="card" data-item="${top.it.id}" style="text-align:left"><div class="row">${ring(top.s.pct,top.s.state,top.s.state==='unknown'?'?':Math.round(Math.min(top.s.pct,9.99)*100)+'%')}
+     <div class="grow"><div class="row between"><span class="eyebrow">Next up</span><span class="pill ${top.s.state}">${PL[top.s.state]}</span></div>
+     <h2 style="margin:6px 0 3px">${top.it.n}</h2><div class="small mute">${statText(top.s)}</div></div></div></button>`:''}
+   <div class="tiles"><div class="tile"><span class="eyebrow">Spent</span><b>${eur(Math.round(tot))}</b></div>
+     <div class="tile"><span class="eyebrow">${yr}</span><b>${eur(Math.round(ty))}</b></div>
+     <div class="tile"><span class="eyebrow">Per km</span><b>${ridden>0&&tot?eur(tot/ridden):'–'}</b></div></div>
+   <div class="card"><div class="row between" style="margin-bottom:14px"><h3>Service status</h3><button class="btn sm sec" data-tab="service">All</button></div>
+     ${list.slice(1,5).map(rowItem).join('')}</div>
+  </div>`;
+}
+function rowItem({it,s}){return `<button class="item" data-item="${it.id}"><div class="row between"><h3>${it.n}</h3><span class="pill ${s.state}">${PL[s.state]}</span></div>
+  <div class="small mute" style="margin:4px 0 9px">${statText(s)}</div>${bar(s.pct,s.state)}</button>`}
+
+function vService(){
+  const hist=[...S.entries].sort((a,b)=>b.d.localeCompare(a.d)||b.km-a.km);
+  return head('Service','Checks and history')+`<div class="stack in">
+  <div class="seg"><button class="${sub.service==='status'?'on':''}" data-sub="status">What is due</button><button class="${sub.service==='history'?'on':''}" data-sub="history">History (${hist.length})</button></div>
+  ${sub.service==='status'?`<div class="card">${sorted().map(rowItem).join('')}</div>
+    <div class="small mute">Intervals follow the BMW schedule for the R 1250 GS: small service every 10,000 km or yearly, big service every 20,000 km. You can change them in Settings.</div>`
+  :hist.length?`<div class="tl">${hist.map(e=>`<button class="card ev" data-entry="${e.id}" style="display:block;width:100%;text-align:left">
+     <div class="row between"><span class="tag t-${e.kind}">${KIND[e.kind]}${e.where?' · '+esc(e.where):''}</span><span class="small mute num">${fd(e.d)}</span></div>
+     <h3 style="margin:6px 0 4px">${esc(e.title||KIND[e.kind])}</h3>
+     <div class="small mute">${(e.tasks||[]).map(t=>(ITEMS.find(i=>i.id===t)||{}).n).filter(Boolean).join(', ')}</div>
+     <div class="row between" style="margin-top:10px"><span class="small num mute">${e.km!=null?km(e.km)+' km':''}</span><b class="num gold">${entryTotal(e)?eur(entryTotal(e)):''}</b></div></button>`).join('')}</div>`
+   :`<div class="empty">No service entries yet.<br>Tap + to add your first one.</div>`}
+  </div>`;
+}
+
+function vTyres(){
+  const ts=[...S.tyres].sort((a,b)=>b.d.localeCompare(a.d)||b.km-a.km);
+  const cur=p=>{const t=ts.find(x=>x.pos===p);if(!t)return `<div class="card"><div class="eyebrow">${p==='F'?'Front · 120/70 R19':'Rear · 170/60 R17'}</div><div class="mute small" style="margin-top:10px">No tyre recorded</div></div>`;
+    const i=tyreInfo(t),prev=ts.filter(x=>x.pos===p&&x!==t).map(x=>tyreInfo(x).done)[0];
+    return `<button class="card" data-tyre="${t.id}" style="text-align:left"><div class="eyebrow">${p==='F'?'Front · 120/70 R19':'Rear · 170/60 R17'}</div>
+     <h3 style="margin:8px 0 2px">${esc([t.brand,t.model].filter(Boolean).join(' ')||'Tyre')}</h3>
+     <div class="num" style="font:700 26px var(--disp);margin:8px 0 2px">${km(i.done)}<span class="small mute"> km</span></div>
+     <div class="small mute" style="margin-bottom:10px">${prev?'last one did '+km(prev)+' km':'since '+fd(t.d)}</div>
+     ${prev?bar(i.done/prev,i.done/prev>.9?'due':i.done/prev>.75?'soon':'ok'):''}
+     <div class="small" style="margin-top:10px">${t.cost?eur(t.cost)+(i.cpk?' · <span class="gold num">'+(i.cpk*100).toFixed(1)+' c/km</span>':''):''}</div></button>`};
+  return head('Tyres','Changes, kilometres, cost')+`<div class="stack in">
+   <div class="g2">${cur('F')}${cur('R')}</div>
+   <div class="card"><div class="tq"><span class="mute">Pressure front, cold</span><b>2.5 bar</b><span class="mute">Pressure rear, cold</span><b>2.9 bar</b></div></div>
+   <h3 style="margin-top:6px">All tyres</h3>
+   ${ts.length?`<div class="card">${ts.map(t=>{const i=tyreInfo(t);return `<button class="item" data-tyre="${t.id}"><div class="row between"><h3>${t.pos==='F'?'Front':'Rear'} · ${esc([t.brand,t.model].filter(Boolean).join(' ')||'Tyre')}</h3><span class="pill ${i.active?'ok':'unknown'}">${i.active?'On bike':'Replaced'}</span></div>
+     <div class="small mute" style="margin-top:4px">Fitted ${fd(t.d)} at ${km(t.km)} km${i.endD?' · removed '+fd(i.endD):''}</div>
+     <div class="row between" style="margin-top:8px"><span class="num"><b>${km(i.done)}</b> <span class="mute small">km done</span></span><span class="num gold">${t.cost?eur(t.cost):''}${i.cpk?' · '+(i.cpk*100).toFixed(1)+' c/km':''}</span></div></button>`}).join('')}</div>`
+   :`<div class="empty">No tyres yet.<br>Tap + when you fit a new tyre.</div>`}</div>`;
+}
+
+function vCosts(){
+  const C=costs(),tot=C.reduce((a,c)=>a+c.c,0),by={},yr={};
+  C.forEach(c=>{by[c.cat]=(by[c.cat]||0)+c.c;const y=c.d.slice(0,4);yr[y]=(yr[y]||0)+c.c});
+  const mx=Math.max(1,...Object.values(yr)),mc=Math.max(1,...Object.values(by));
+  const col={Dealer:'#8fc0ff','My work':'#d9b25f','Parts and oil':'#c7a6ff',Tyres:'#3ecf8e'};
+  return head('Costs','Everything spent on the bike')+`<div class="stack in">
+   <div class="card"><div class="eyebrow">Running costs</div><div class="odo" style="margin-top:8px;font-size:40px">${eur(tot)}</div>
+    ${S.bike.purchase&&S.bike.purchase.price?`<div class="row between small" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><span class="mute">Bought ${fd(S.bike.purchase.d)}${S.bike.purchase.km!=null?' at '+km(S.bike.purchase.km)+' km':''}</span><b class="num">${eur(S.bike.purchase.price)}</b></div>
+    <div class="row between small" style="margin-top:6px"><span class="mute">With purchase</span><b class="num gold">${eur(tot+S.bike.purchase.price)}</b></div>`:''}</div>
+   ${C.length?`<div class="card"><h3 style="margin-bottom:14px">By type</h3><div class="stack">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><div class="row between small" style="margin-bottom:6px"><span>${k}</span><b class="num">${eur(v)}</b></div><div class="bar"><i style="background:${col[k]}" data-w="${v/mc*100}"></i></div></div>`).join('')}</div></div>
+   <div class="card"><h3 style="margin-bottom:14px">By year</h3><div class="stack">${Object.entries(yr).sort((a,b)=>b[0]-a[0]).map(([k,v])=>`<div><div class="row between small" style="margin-bottom:6px"><span class="num">${k}</span><b class="num">${eur(v)}</b></div><div class="bar"><i style="background:var(--gold)" data-w="${v/mx*100}"></i></div></div>`).join('')}</div></div>
+   <div class="card">${C.map(c=>`<div class="item"><div class="row between"><div class="grow"><span class="tag t-${c.k}">${c.cat}</span><h3 style="margin-top:3px">${esc(c.t)}</h3><div class="small mute num">${fd(c.d)}${c.km!=null?' · '+km(c.km)+' km':''}</div></div><b class="num">${eur(c.c)}</b></div></div>`).join('')}</div>`
+   :`<div class="empty">Nothing spent yet.<br>Tap + to add a purchase or a dealer visit.</div>`}</div>`;
+}
+
+/* ---------- manual: data from the BMW rider's manual (b) and other published sources (o) ---------- */
+const SRC={b:'BMW rider\'s manual',o:'Other sources, confirm'};
+const TQ=[
+ ['Front wheel','Front axle (quick-release axle) in the fork, M12 × 20','30 Nm','b'],
+ ['Front wheel','Axle clamping screw, one each side, M8 × 35','19 Nm','b'],
+ ['Front wheel','Radial brake caliper to fork, M10 × 65','38 Nm','b'],
+ ['Front wheel','Wheel speed sensor to fork leg, M6 × 16 (micro-encapsulated)','8 Nm','b'],
+ ['Rear wheel','Rear wheel bolts to wheel flange, M10 × 1.25 × 40, crosswise','60 Nm','b'],
+ ['Handlebars and controls','Handlebar clamp to fork bridge, M8 × 35. Front bolts first until seated','19 Nm','b'],
+ ['Handlebars and controls','Mirror locknut to adapter, M10 × 1.25, left-hand thread','22 Nm','b'],
+ ['Handlebars and controls','Mirror adapter to clamping block, M10','25 Nm','b'],
+ ['Handlebars and controls','Mirror to handlebar, M10 × 30 (M10 × 50 with hand guards)','25 Nm','b'],
+ ['Handlebars and controls','Peg to gearshift lever, M6 × 20 (micro-encapsulated)','10 Nm','b'],
+ ['Handlebars and controls','Peg to footbrake lever, M6 × 20 (micro-encapsulated)','10 Nm','b'],
+ ['Footrests','Clamping block on footrest hinge, M8 × 25','20 Nm','b'],
+ ['Footrests','Footrest on clamping block, M6','10 Nm','b'],
+ ['Engine','Oil drain plug M20 × 1.5, new sealing ring','42 Nm','o'],
+ ['Engine','Oil filter, seal oiled','11 Nm','o'],
+ ['Engine','Spark plug M10 × 1','12 Nm','o'],
+ ['Engine','Cylinder head cover M6','10 Nm','o'],
+ ['Engine','Airbox cover M5','3 Nm','o'],
+ ['Engine','Centre tank cover M6','8 Nm','o'],
+ ['Final drive','Oil drain plug M12 × 1','20 Nm','o'],
+ ['Final drive','Oil filler plug M12 × 1.5, new ring. Sources give 20 or 25','20–25 Nm','o'],
+ ['Final drive','Paralever torque strut M10 × 60','56 Nm','o'],
+ ['Brakes','Rear caliper: M8 × 25 bolt 24 Nm, M8 × 30 bolt 28 Nm','24 / 28 Nm','o'],
+ ['Brakes','Front caliper bleed screw M8','10 Nm','o'],
+ ['Brakes','Front brake disc to wheel, new screws, crosswise','19 Nm','o'],
+ ['Exhaust','Header to cylinder head M8','19 Nm','o'],
+ ['Exhaust','Clamp, silencer to manifold','22 Nm','o'],
+ ['Exhaust','Silencer to rear frame M8','19 Nm','o'],
+ ['Exhaust','Oxygen sensor M18 × 1.5','45 Nm','o']
+];
+const SPEC=[
+ ['Engine oil','4.0 L max with filter change · SAE 5W-40, API SL / JASO MA2 · no additives such as molybdenum','b'],
+ ['Oil top-up','0.8 L at most: the difference between MIN and MAX','b'],
+ ['Final drive oil','SAE 70W-80 hypoid (BMW Hypoid Axle G3)','b'],
+ ['Final drive oil amount','180 ml','o'],
+ ['Brake fluid','DOT 4','b'],
+ ['Brake pad wear limit','1.0 mm of friction material, front and rear. Front wear grooves must stay visible','b'],
+ ['Spark plugs','NGK LMAR8AI-10','b'],
+ ['Valve clearance, cold','Intake 0.10–0.17 mm · Exhaust 0.34–0.41 mm','o'],
+ ['Oil filter','BMW 11 42 7 721 779 (Mahle OC 619, Hiflo HF160)','o'],
+ ['Air filter','BMW 13 72 7 726 799','o'],
+ ['Fuel','Super unleaded 95 RON (E10/E15, max 15 % ethanol). 91 RON possible with less power','b'],
+ ['Tank','About 20 L, reserve about 4 L','b'],
+ ['Front tyre','120/70 R 19 on 3.00 × 19 rim · load index at least 60 · speed V','b'],
+ ['Rear tyre','170/60 R 17 on 4.50 × 17 rim · load index at least 72 · speed V','b'],
+ ['Tyre pressure, cold','Front 2.5 bar · Rear 2.9 bar','b'],
+ ['Front brake','Twin floating discs, 4-piston radial calipers, sintered pads','b'],
+ ['Rear brake','Single disc, 2-piston floating caliper, sintered pads','b'],
+ ['Coolant level','Between MIN and MAX on the expansion tank, engine cold','b'],
+ ['Engine','1,254 cc boxer, ShiftCam · 100 kW at 7,750 rpm · 143 Nm at 6,250 rpm','b'],
+ ['Idle speed','1,050 rpm, engine warm','b'],
+ ['Battery','AGM 12 V 12 Ah (HP lithium battery: 12 V 10 Ah)','b'],
+ ['Spring travel, Style HP','Front 210 mm · Rear 220 mm','b'],
+ ['Weight','249 kg ready to ride (90 % fuel) · 465 kg permitted total · 216 kg payload','b'],
+ ['Turn indicator bulbs','RY10W 12 V 10 W (LED if fitted)','b'],
+ ['Engine number','Crankcase, bottom right, below the starter motor','b'],
+ ['VIN','Frame, front right on the steering head','b']
+];
+const FUSES=[['Fuse carrier, slot 1','10 A','Instrument cluster, alarm (DWA), ignition lock, diagnostic socket'],['Fuse carrier, slot 2','7.5 A','Left handlebar switch, tyre pressure control (RDC)'],['Fuse holder','50 A','Alternator voltage regulator']];
+const TOOLKIT=[['Screwdriver handle','Holds the blade. Also the lever for the oil filler cap'],['Reversible blade','Phillips PH1 and Torx T25: indicator bulbs, battery cover'],['Open-end spanner 8 / 10','Battery removal'],['Open-end spanner 14','Mirror arm']];
+/* maintenance schedule matrix from the manual: columns 10k..100k, 12 mo, 24 mo */
+const SCHED=[
+ ['BMW service (standard scope)','',      0,'12'],
+ ['Engine oil and filter','all',          0,'12'],
+ ['Final drive oil','even',              0,'24'],
+ ['Valve clearance check','even',        0,''],
+ ['Replace spark plugs','even',          0,''],
+ ['Replace air filter','even',           0,''],
+ ['Check or replace air filter','all',   0,'12*'],
+ ['Brake fluid, whole system','',        0,'12 then 24']
+];
+
+/* ---------- figures: BMW parts drawings and rider's manual pictures (private files in img/) ---------- */
+const FIGS={"cal_front":{"src":"img/cal_front.jpg","vw":360,"vh":334,"cap":"BMW parts catalogue","loc":{"img":"bike","x":81,"y":67},"hs":[["cal",337.8,27.4],["cal",330.0,138.3],["bleed",135.7,47.0],["pin",211.3,49.6]]},"wheel_front":{"src":"img/wheel_front.jpg","vw":360,"vh":251,"cap":"BMW parts catalogue","loc":{"img":"bike","x":85,"y":70},"hs":[["qra",30.8,28.9],["axle",312.6,193.2],["bush",247.7,152.0],["rdc",330.2,82.4],["valve",200.8,8.1]]},"fork":{"src":"img/fork.jpg","vw":360,"vh":375,"cap":"BMW parts catalogue","loc":{"img":"bike","x":85,"y":70},"hs":[["clamp",34.5,279.4],["clamp",191.0,344.1]]},"wheel_rear":{"src":"img/wheel_rear.jpg","vw":360,"vh":275,"cap":"BMW parts catalogue","loc":{"img":"bike","x":19,"y":69},"hs":[["bolt",285.4,200.0],["rdc",15.4,79.2],["valve",214.5,9.3]]},"fd":{"src":"img/fd.jpg","vw":360,"vh":243,"cap":"BMW parts catalogue","loc":{"img":"svc","x":85.0,"y":83.3},"hs":[["fill",136.9,24.3],["ring",150.6,40.5],["fdrain",213.0,199.0],["ring",212.5,182.8]]},"engine":{"src":"img/engine.jpg","vw":360,"vh":289,"cap":"BMW parts catalogue","loc":{"img":"svc","x":40.8,"y":91.0},"hs":[["drain",179.5,271.5],["ring",221.3,258.2]]},"skid":{"src":"img/skid.jpg","vw":360,"vh":258,"cap":"BMW parts catalogue","loc":{"img":"svc","x":40.8,"y":93.8},"hs":[["skid",275.0,207.4]]},"tankcover":{"src":"img/tankcover.jpg","vw":360,"vh":298,"cap":"BMW parts catalogue","loc":{"img":"svc","x":48.9,"y":25.3},"hs":[["t1",297.1,19.3],["t1",277.3,8.6],["t1",339.6,53.2],["t2",13.4,271.2],["t2",51.6,290.5]]},"coolant_tank":{"src":"img/coolant_tank.jpg","vw":360,"vh":243,"cap":"BMW parts catalogue","loc":null,"hs":[["ccap",97.7,52.2],["tank",146.7,63.5],["panel",281.7,27.0],["scr",10.3,189.0],["scr",112.5,194.8],["scr",181.8,222.8]]},"cal_rear":{"src":"img/cal_rear.jpg","vw":360,"vh":245,"cap":"BMW parts catalogue","loc":{"img":"bike","x":19,"y":69},"hs":[["rcal",247.5,145.2],["rbleed",255.6,32.8],["rpad",74.2,27.9]]},"reservoirs":{"src":"img/reservoirs.jpg","vw":360,"vh":187,"cap":"BMW parts catalogue","loc":null,"hs":[["rf",11.5,18.7],["rr",331.9,57.5]]},"service":{"src":"img/service.jpg","vw":360,"vh":238,"cap":"BMW parts catalogue","loc":null,"hs":[["ofill",18.9,149.7],["odrain",122.4,205.1],["plug",20.2,97.8],["air",253.3,13.5],["fdfill",344.7,118.1],["fddrain",339.8,210.1],["resf",103.0,38.3],["resc",207.4,52.7],["resr",342.4,41.0],["hcg",32.9,39.7]]},"m_sight":{"src":"img/m_sight.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"svc","x":40.8,"y":75.7},"legend":[[1,"Oil level sight glass"]],"hs":[]},"m_minmax":{"src":"img/m_minmax.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[["MAX","Upper mark"],["MIN","Lower mark"]],"hs":[]},"m_cap":{"src":"img/m_cap.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"svc","x":40.8,"y":75.7},"legend":[[1,"Torx end of the reversible blade"],[2,"Toolkit screwdriver handle"],[3,"Oil filler cap, turn anti-clockwise"]],"hs":[]},"m_sensor":{"src":"img/m_sensor.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"bike","x":81,"y":67},"legend":[[1,"Sensor cable clip, upper"],[2,"Sensor cable clip, lower"],[3,"Wheel speed sensor bolt \u00b7 8 Nm"],[4,"Caliper mounting bolts \u00b7 38 Nm"]],"hs":[]},"m_axleL":{"src":"img/m_axleL.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"bike","x":85,"y":70},"legend":[[1,"Axle bolt, left \u00b7 30 Nm"],[2,"Left axle clamping screw \u00b7 19 Nm"]],"hs":[]},"m_axleR":{"src":"img/m_axleR.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"bike","x":85,"y":70},"legend":[[1,"Right axle clamping screw \u00b7 19 Nm"]],"hs":[]},"m_bush":{"src":"img/m_bush.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"bike","x":85,"y":70},"legend":[[1,"Spacer bush, left side of the hub"]],"hs":[]},"m_rstud":{"src":"img/m_rstud.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"bike","x":19,"y":69},"legend":[[1,"Rear wheel bolts \u00b7 60 Nm, crosswise"]],"hs":[]},"m_padf":{"src":"img/m_padf.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"bike","x":81,"y":67},"legend":[[1,"Look at the front pads here, between wheel and fork"]],"hs":[]},"m_padmark":{"src":"img/m_padmark.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[["\u2192","Wear grooves must stay visible"]],"hs":[]},"m_padr":{"src":"img/m_padr.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"bike","x":19,"y":69},"legend":[[1,"Look at the rear pads here"]],"hs":[]},"m_padthk":{"src":"img/m_padthk.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[["\u2194","At least 1.0 mm of friction material"]],"hs":[]},"m_resf":{"src":"img/m_resf.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"svc","x":35.2,"y":-4.2},"legend":[[1,"Front brake fluid reservoir"]],"hs":[]},"m_resfmin":{"src":"img/m_resfmin.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[["MIN","Level must not drop below this"]],"hs":[]},"m_resr":{"src":"img/m_resr.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"svc","x":66.9,"y":56.6},"legend":[[1,"Rear brake fluid reservoir"]],"hs":[]},"m_resrmin":{"src":"img/m_resrmin.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[["MIN","Level must not drop below this"]],"hs":[]},"m_cool":{"src":"img/m_cool.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Coolant expansion tank"]],"hs":[]},"m_coolmm":{"src":"img/m_coolmm.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[["MAX / MIN","Level between the marks, engine cold"]],"hs":[]},"m_coolscr":{"src":"img/m_coolscr.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Side trim panel screws"]],"hs":[]},"m_coolpanel":{"src":"img/m_coolpanel.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Screws"],[2,"Side trim panel"],[3,"Clamp"]],"hs":[]},"m_coolcap":{"src":"img/m_coolcap.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Expansion tank cap"]],"hs":[]},"m_coolslot":{"src":"img/m_coolslot.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[2,"Side trim panel"],[3,"Clamp"],[4,"Slots for the panel tabs"]],"hs":[]},"m_air1":{"src":"img/m_air1.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"svc","x":48.9,"y":25.3},"legend":[[1,"Centre trim screw, front"],[2,"Centre trim screw, rear"]],"hs":[]},"m_air2":{"src":"img/m_air2.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":{"img":"svc","x":48.9,"y":25.3},"legend":[[1,"Side cover screws"],[2,"Side covers, both sides"]],"hs":[]},"m_air3":{"src":"img/m_air3.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Air filter cover screws"],[2,"Air filter cover"]],"hs":[]},"m_air4":{"src":"img/m_air4.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[3,"Frame"],[4,"Air filter element"]],"hs":[]},"m_air5":{"src":"img/m_air5.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[3,"Frame"],[4,"Air filter element"]],"hs":[]},"m_air6":{"src":"img/m_air6.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Tank cover"],[2,"Retaining lugs"],[3,"Retaining lugs"],[4,"Holder must engage in the lugs"]],"hs":[]},"m_bat1":{"src":"img/m_bat1.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Battery cover screw"],[2,"Ease the cover forward here"],[3,"Work the cover up here"]],"hs":[]},"m_bat2":{"src":"img/m_bat2.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Battery negative lead"],[2,"Rubber strap"]],"hs":[]},"m_bat3":{"src":"img/m_bat3.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Retaining panel"]],"hs":[]},"m_bat4":{"src":"img/m_bat4.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Battery positive lead"]],"hs":[]},"m_bat5":{"src":"img/m_bat5.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Retaining plate mountings"],[2,"Push under the battery here"]],"hs":[]},"m_fuse0":{"src":"img/m_fuse0.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Connector, pull off"]],"hs":[]},"m_fuse1":{"src":"img/m_fuse1.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Fuse slot 1 \u00b7 10 A"],[2,"Fuse slot 2 \u00b7 7.5 A"]],"hs":[]},"m_fuse2":{"src":"img/m_fuse2.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Alternator regulator fuse \u00b7 50 A"]],"hs":[]},"m_rdc":{"src":"img/m_rdc.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[["!","Label on the rim: shows where the RDC sensor sits"]],"hs":[]},"m_tool":{"src":"img/m_tool.jpg","vw":360,"vh":259,"cap":"BMW rider's manual","loc":null,"legend":[[1,"Screwdriver handle"],[2,"Reversible blade PH1 / T25"],[3,"Open-end spanner 8 / 10"],[4,"Open-end spanner 14"]],"hs":[]}};
+const LOCIMG={bike:'img/loc-bike.jpg',svc:'img/loc-svc.jpg'};
+/* two small drawings of my own: tightening order and valve clearances */
+function spokes(cx,cy,r1,r2,n,col,w){let s='';for(let i=0;i<n;i++){const a=i*2*Math.PI/n,b=a+(i%2?.5:-.5);s+=`<line x1="${(cx+Math.cos(a)*r1).toFixed(1)}" y1="${(cy+Math.sin(a)*r1).toFixed(1)}" x2="${(cx+Math.cos(b)*r2).toFixed(1)}" y2="${(cy+Math.sin(b)*r2).toFixed(1)}"/>`}return `<g stroke="${col}" stroke-width="${w}">${s}</g>`}
+const GOLD='<linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe9b4"/><stop offset=".5" stop-color="#d9b25f"/><stop offset="1" stop-color="#9c7526"/></linearGradient>';
+const lbl=(x,y,t,a)=>`<text class="dl" x="${x}" y="${y}" text-anchor="${a||'start'}">${t}</text>`;
+const SVGFIG={
+ rw_order:{cap:'Tightening order',h:H=>{const P=[0,1,2,3,4].map(k=>{const a=(-90+72*k)*Math.PI/180;return[180+Math.cos(a)*44,128+Math.sin(a)*44]}),ord=[0,2,4,1,3];
+  return `<svg viewBox="0 0 360 250"><defs>${GOLD}</defs><rect width="360" height="250" fill="#fff"/>
+  <circle cx="180" cy="128" r="108" fill="#f1f1f1" stroke="#c9ccd1" stroke-width="2"/><circle cx="180" cy="128" r="92" fill="none" stroke="url(#gg)" stroke-width="7"/>${spokes(180,128,62,90,32,'#b9bdc4',1)}
+  <circle cx="180" cy="128" r="62" fill="#dfe1e5" stroke="#9aa0a8" stroke-width="2"/><circle cx="180" cy="128" r="18" fill="#c3c7cd"/>
+  ${P.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="7" fill="#7d838c"/>`).join('')}
+  <path class="star" d="M${ord.map(i=>P[i].map(v=>v.toFixed(1)).join(' ')).join(' L')} Z" fill="none" stroke="#b8862a" stroke-width="2.2" stroke-dasharray="5 4"/>
+  <text x="180" y="244" text-anchor="middle" fill="#6b717a" font-family="Helvetica,Arial" font-weight="700" font-size="10">Crosswise: 1 → 2 → 3 → 4 → 5 · 60 Nm</text>
+  ${ord.map((i,k)=>H('b'+(k+1),P[i][0],P[i][1])).join('')}</svg>`}},
+ pv:{cap:'Valve clearance, cold',h:H=>`<svg viewBox="0 0 360 230"><rect width="360" height="230" fill="#fff"/>
+  ${[[110,'INTAKE','0.10–0.17 mm','vin'],[250,'EXHAUST','0.34–0.41 mm','vex']].map(([x,l,v,id])=>`<rect x="${x-5}" y="50" width="10" height="100" fill="#a9aeb6"/><path d="M${x-30} 150 h60 l-10 18 h-40z" fill="#a9aeb6"/><rect x="${x-34}" y="38" width="68" height="10" rx="3" fill="#7d838c"/><rect x="${x-40}" y="30" width="80" height="5" fill="#d9b25f"/>
+  <text x="${x}" y="194" text-anchor="middle" fill="#6b717a" font-family="Helvetica,Arial" font-weight="800" font-size="11">${l}</text><text x="${x}" y="212" text-anchor="middle" fill="#9c7526" font-family="Helvetica,Arial" font-weight="800" font-size="13">${v}</text>${H(id,x,20)}`).join('')}</svg>`}
+};
+
+/* ---------- guides ---------- */
+const BOLTS=Object.assign({},...[1,2,3,4,5].map(i=>({['b'+i]:{n:i,name:'Wheel bolt, tighten '+['1st','2nd','3rd','4th','5th'][i-1],tq:'60 Nm',spec:'M10 × 1.25 × 40'}})));
+const GUIDES=[
+ {id:'g-service',t:'Service points on your bike',time:'Overview',src:'m',k:'service points overview where oil filler drain spark plug air filter reservoir final drive pou ine',thumb:'service',
+  hs:{ofill:{n:1,name:'Engine oil filler cap',note:'Open with the toolkit Torx blade. Top up between MIN and MAX.'},odrain:{n:2,name:'Engine oil drain plug',tq:'42 Nm',tqs:'o',spec:'New sealing ring every time'},plug:{n:3,name:'Spark plugs (one each side)',tq:'12 Nm',tqs:'o',spec:'NGK LMAR8AI-10 · every 20,000 km'},hcg:{n:4,name:'Cylinder head cover and gasket',tq:'10 Nm',tqs:'o',note:'Removed for the valve clearance check.'},air:{n:5,name:'Air filter, under the tank cover',spec:'Replace every 20,000 km, check every 10,000 km'},resf:{n:6,name:'Front brake fluid reservoir',spec:'DOT 4 · right handlebar'},resc:{n:7,name:'Clutch fluid reservoir',spec:'Left handlebar'},resr:{n:8,name:'Rear brake fluid reservoir',spec:'DOT 4'},fdfill:{n:9,name:'Final drive oil filler plug',tq:'20–25 Nm',tqs:'o',spec:'180 ml SAE 70W-80'},fddrain:{n:10,name:'Final drive oil drain plug',tq:'20 Nm',tqs:'o'}},
+  steps:[{t:'Engine oil: filler cap on the engine, drain plug underneath.',f:'service',h:['ofill','odrain']},{t:'Spark plugs and valve covers: on each cylinder.',f:'service',h:['plug','hcg']},{t:'Air filter: under the centre tank cover.',f:'service',h:['air']},{t:'Brake and clutch fluid: reservoirs on the handlebars and by the rear brake.',f:'service',h:['resf','resc','resr']},{t:'Final drive oil: filler plug on top, drain plug at the bottom.',f:'service',h:['fdfill','fddrain']}],
+  tools:[],parts:[],notes:['Tap any gold number to see the part and its torque.']},
+ {id:'g-oilcheck',t:'Check and top up engine oil',time:'10 min',src:'b',k:'oil ladi level sight glass top up MIN MAX λάδι',thumb:'m_sight',
+  hs:{ofill:{n:1,name:'Engine oil filler cap',note:'This is where the sight glass and filler are.'}},
+  steps:[{t:'Ride until the engine is warm. Centre stand on firm, level ground. Style HP without a centre stand: hold it upright.',f:'service',h:['ofill']},{t:'Let it idle until the fan comes on, then switch off.',f:'m_sight'},{t:'Wait five minutes so the oil runs down into the sump.',f:'m_sight'},{t:'Read the level in the sight glass: between MIN and MAX.',f:'m_minmax'},{t:'Below MIN: clean around the filler cap. Put the Torx end of the blade into the handle and turn the cap anti-clockwise.',f:'m_cap'},{t:'Add oil in small amounts. MIN to MAX is at most 0.8 L.',f:'m_cap'},{t:'Check the level again, then close the cap.',f:'m_minmax'},{t:'Above MAX: too much oil harms the engine. Have the level corrected.',f:'m_minmax'}],
+  tools:['Toolkit screwdriver handle with Torx blade'],parts:['SAE 5W-40, API SL / JASO MA2, no additives'],notes:['The level depends on temperature: always check it warm and after waiting.','BMW suggests checking now and then after a ride of at least 50 km.']},
+ {id:'g-front',t:'Remove and fit the front wheel',time:'45 min',src:'b',k:'front wheel tyre lastixo mprostino troxos axle axonas caliper dagkana rdc',thumb:'wheel_front',
+  hs:{cal:{n:4,name:'Brake caliper mounting bolts (2 per caliper)',tq:'38 Nm',spec:'M10 × 65',note:'Twist the caliper against the disc to spread the pads a little before pulling it off. Never pull the brake lever with a caliper off.'},bleed:{n:'B',name:'Bleed screw',tq:'10 Nm',tqs:'o',note:'Not opened for a wheel change.'},pin:{n:'P',name:'Pad retaining pin',note:'Not touched for a wheel change.'},qra:{n:'A',name:'Quick-release axle',note:'Pulled out to the right while you hold the wheel.'},axle:{n:5,name:'Axle bolt, left side',tq:'30 Nm',spec:'M12 × 20',note:'Hold the axle on the right side while tightening.'},bush:{n:'S',name:'Spacer bush',note:'Goes into the hub on the left side.'},rdc:{n:'R',name:'RDC sensor label',note:'Shows where the tyre pressure sensor sits. Tell the tyre shop.'},valve:{n:'V',name:'Valve'},clamp:{n:'6/7',name:'Axle clamping screws, one each fork leg',tq:'19 Nm',spec:'M8 × 35',note:'Tighten after pushing the fork down several times. Left first, then right.'}},
+  steps:[{t:'Centre stand on firm, level ground.',f:'wheel_front'},{t:'Unclip the speed sensor cable from both clips (1, 2).',f:'m_sensor'},{t:'Remove the sensor bolt (3) and pull the sensor out.',f:'m_sensor'},{t:'Tape the rim where the calipers could scratch it.',f:'m_sensor'},{t:'Remove both bolts of each caliper. Twist the caliper against the disc to spread the pads, then lift it off.',f:'cal_front',h:['cal']},{t:'Lift the front until the wheel is clear, ideally with the BMW front-wheel stand. Keep the centre stand on the ground.',f:'wheel_front'},{t:'Remove the axle bolt (1) and loosen the left clamping screw (2).',f:'m_axleL'},{t:'Push the axle in slightly, loosen the right clamping screw (1), pull the axle out to the right while holding the wheel.',f:'m_axleR'},{t:'Roll the wheel forward out of the fork and take the spacer bush out of the hub.',f:'wheel_front',h:['bush','qra']},{t:'Refit: spacer bush on the left of the hub. Check the rotation arrow on the tyre.',f:'m_bush'},{t:'Lift the wheel in, slide the axle through, fit the axle bolt to 30 Nm while holding the right side.',f:'wheel_front',h:['qra','axle']},{t:'Remove the stand and push the fork down firmly several times. Do not pull the brake lever.',f:'fork'},{t:'Tighten the left clamping screw, then the right one, both 19 Nm.',f:'fork',h:['clamp']},{t:'Fit the calipers, bolts 38 Nm.',f:'cal_front',h:['cal']},{t:'Fit the sensor, bolt 8 Nm, and clip the cable back.',f:'m_sensor'},{t:'Remove the tape. Pump the brake until the lever is firm before riding.',f:'cal_front'}],
+  tools:['Torque wrench','Bits / sockets for 8, 19, 30 and 38 Nm','Front-wheel stand or jack under the engine','Masking tape'],parts:['Front tyre 120/70 R 19'],notes:['BMW asks to have the torques checked by a workshop afterwards.','Only fit wheels of the original size: ABS and ASC are programmed for it.']},
+ {id:'g-rear',t:'Remove and fit the rear wheel',time:'20 min',src:'b',k:'rear wheel piso troxos lastixo bolts vides 60 Nm',thumb:'wheel_rear',
+  hs:Object.assign({bolt:{n:'1–5',name:'Rear wheel bolts (5)',tq:'60 Nm',spec:'M10 × 1.25 × 40',note:'Tighten crosswise, see the last step.'},rdc:{n:'R',name:'RDC sensor label',note:'Tell the tyre shop about the sensor.'},valve:{n:'V',name:'Valve'}},BOLTS),
+  steps:[{t:'Let the Akrapovič silencer cool down.',f:'wheel_rear'},{t:'Centre stand on firm, level ground. Engage first gear.',f:'wheel_rear'},{t:'Support the wheel and remove the five bolts.',f:'m_rstud'},{t:'Roll the wheel out to the rear.',f:'wheel_rear'},{t:'Refit: seat the wheel on the wheel adapter.',f:'wheel_rear'},{t:'Fit all five bolts by hand.',f:'wheel_rear',h:['bolt']},{t:'Tighten to 60 Nm in the crosswise order 1 to 5.',f:'rw_order',h:['b1','b2','b3','b4','b5']}],
+  tools:['Torque wrench','Socket / bit for the wheel bolts'],parts:['Rear tyre 170/60 R 17'],notes:['BMW asks to have the torques checked by a workshop afterwards.']},
+ {id:'g-air',t:'Air filter: remove, clean, refit',time:'30 min',src:'m',k:'air filter filtro aera k&n airbox',thumb:'m_air4',
+  hs:{air:{n:'F',name:'Air filter, under the tank cover'},t1:{n:1,name:'Centre tank cover, front fixings',tq:'8 Nm',tqs:'o'},t2:{n:2,name:'Centre tank cover, rear screws',tq:'8 Nm',tqs:'o'}},
+  steps:[{t:'Remove the front seat.',f:'service',h:['air']},{t:'Remove the centre trim screws (1, 2) and lift the centre trim panel off.',f:'m_air1'},{t:'Remove the screws (1) and undo the side covers (2) on both sides.',f:'m_air2'},{t:'Remove the air filter cover screws (1) and the cover (2).',f:'m_air3'},{t:'Remove the frame (3).',f:'m_air4'},{t:'Take out the element (4). Clean it, or renew it if needed.',f:'m_air5'},{t:'Fit the element (4) and the frame (3).',f:'m_air5'},{t:'Fit the cover and its screws. Airbox cover screws 3 Nm (other sources).',f:'m_air3'},{t:'Fit the side covers. The holder (4) must engage in the retaining lugs (2, 3).',f:'m_air6'},{t:'Fit the centre trim and the seat.',f:'tankcover',h:['t1','t2']}],
+  tools:['Torx bits','Small torque wrench (2–24 Nm)'],parts:['Air filter element, or K&N cleaning kit'],notes:['Replace every 20,000 km. Check every 10,000 km, or yearly when riding off-road.','Yours is a K&N: wash and oil it as K&N says.']},
+ {id:'g-brakes',t:'Check brake pads and brake fluid',time:'10 min',src:'b',k:'brakes frena takakia pads fluid ygra DOT4 diskofrena',thumb:'m_padmark',
+  hs:{rf:{n:'F',name:'Front brake fluid reservoir',spec:'DOT 4'},rr:{n:'R',name:'Rear brake fluid reservoir',spec:'DOT 4'}},
+  steps:[{t:'Pull the front lever and press the foot pedal. Both pressure points must feel clear.',f:'reservoirs',h:['rf','rr']},{t:'Bike on the centre stand. Look at the front pads between the wheel and the fork (1).',f:'m_padf'},{t:'Front: the wear grooves must still be clearly visible.',f:'m_padmark'},{t:'Rear: look at the pads between the spray guard and the rear suspension (1).',f:'m_padr'},{t:'At least 1.0 mm of friction material, without the backing plate.',f:'m_padthk'},{t:'Handlebars straight: check the front reservoir (1).',f:'m_resf'},{t:'The level must not be below MIN.',f:'m_resfmin'},{t:'Check the rear reservoir (1), bike upright.',f:'m_resr'},{t:'The level must not be below MIN.',f:'m_resrmin'},{t:'Fluid drops as pads wear. Below MIN, or a soft pressure point: have the brakes checked right away.',f:'reservoirs',h:['rf','rr']}],
+  tools:['Torch'],parts:[],notes:['BMW wants all brake repairs done by trained specialists.','Brake fluid: first change after one year, then every two years.']},
+ {id:'g-coolant',t:'Check and top up coolant',time:'15 min',src:'b',k:'coolant nero psygeiou antipsyktiko expansion tank',thumb:'m_coolmm',
+  hs:{tank:{n:'T',name:'Coolant expansion tank'},ccap:{n:'C',name:'Expansion tank cap',note:'Open only with the engine cold.'},panel:{n:'P',name:'Side trim panel'},scr:{n:'S',name:'Trim panel screws'}},
+  steps:[{t:'Engine cold. Bike on the stand on firm, level ground.',f:'coolant_tank',h:['tank','ccap','panel']},{t:'The expansion tank (1) is behind the side trim.',f:'m_cool'},{t:'Read the level: between MIN and MAX with the engine cold.',f:'m_coolmm'},{t:'To top up: remove the screws (1).',f:'m_coolscr'},{t:'Remove the screws (1), pull the side trim panel (2) out of the clamp (3).',f:'m_coolpanel'},{t:'Open the cap (1) and top up to the right level.',f:'m_coolcap'},{t:'Close the cap. Put the panel tabs into the slots (4), engage the clamp (3), fit the screws.',f:'m_coolslot'}],
+  tools:['Toolkit screwdriver'],parts:['Coolant'],notes:['Never touch the hot engine or open the tank when hot.']},
+ {id:'g-tyres',t:'Tyres, pressures and spokes',time:'10 min',src:'b',k:'tyres lastixa pressure piesi spokes aktines rdc tread',thumb:'wheel_rear',
+  hs:{valve:{n:'V',name:'Valve',spec:'Front 2.5 bar · Rear 2.9 bar, cold',note:'Use valve caps with rubber seals and tighten them firmly.'},rdc:{n:'R',name:'RDC sensor label',note:'Tell the tyre shop the rim has a pressure sensor.'}},
+  steps:[{t:'Check pressures with cold tyres: 2.5 bar front, 2.9 bar rear.',f:'wheel_front',h:['valve']},{t:'Fit the valve caps back and tighten them firmly.',f:'wheel_rear',h:['valve']},{t:'Look at the rims for damage.',f:'wheel_front'},{t:'Measure the tread in the main grooves with wear marks (TI, TWI or an arrow on the tyre side).',f:'wheel_rear'},{t:'Cross-spoked wheels: run a screwdriver handle over the spokes. An uneven sound means a workshop check.',f:'wheel_front'},{t:'Each rim with RDC has a label showing where the sensor is.',f:'m_rdc'}],
+  tools:['Pressure gauge','Tread depth gauge','Screwdriver handle'],parts:['Front 120/70 R 19 (≥60, V)','Rear 170/60 R 17 (≥72, V)'],notes:['New tyres are slippery for the first 100 km.']},
+ {id:'g-battery',t:'Battery and fuses',time:'20 min',src:'b',k:'battery mpataria fuses asfaleies charging fortisi toolkit ergaleia',thumb:'m_bat2',hs:{},
+  steps:[{t:'You need the toolkit blade and the 8/10 spanner.',f:'m_tool'},{t:'Switch off the ignition (and the alarm if fitted). Remove the front seat.',f:'m_bat1'},{t:'Remove the screw (1). Ease the cover forward at the top (2) and work it up at (3).',f:'m_bat1'},{t:'Disconnect the negative lead (1) first, then unhook the rubber strap (2).',f:'m_bat2'},{t:'Pull the retaining panel (1) out and up.',f:'m_bat3'},{t:'Lift the battery a little and disconnect the positive lead (1).',f:'m_bat4'},{t:'Refit: positive lead, then the retaining plate into its mountings (1) and under the battery (2).',f:'m_bat5'},{t:'Negative lead, rubber strap, screw and cover. Set the clock and date.',f:'m_bat2'},{t:'Fuses: pull off the connector (1).',f:'m_fuse0'},{t:'Slot 1 is 10 A, slot 2 is 7.5 A. Replace with the same rating only.',f:'m_fuse1'},{t:'The 50 A alternator regulator fuse is separate (1).',f:'m_fuse2'}],
+  tools:['Toolkit blade PH1 / T25','Spanner 8 / 10'],parts:['AGM 12 V 12 Ah or HP lithium 12 V 10 Ah'],notes:['Off the road for more than four weeks: use a float charger.','A fully flat battery (under 12 V) must be charged off the bike, at the terminals.','Never bridge a blown fuse.']},
+ {id:'g-oil',t:'Engine oil and filter change',time:'45 min',src:'o',k:'oil change ladi allagi filter filtro ladiou drain tapa',thumb:'engine',
+  hs:{ofill:{n:1,name:'Oil filler cap'},odrain:{n:2,name:'Oil drain plug',tq:'42 Nm',tqs:'o'},skid:{n:'S',name:'Skid plate screws',tool:'Torx T30'},drain:{n:'D',name:'Oil drain plug',tq:'42 Nm',tqs:'o',spec:'M20 × 1.5'},ring:{n:'R',name:'Sealing ring',note:'Always use a new one.'}},
+  steps:[{t:'Warm the engine, centre stand, level ground.',f:'service',h:['ofill','odrain']},{t:'Remove the skid plate.',f:'skid',h:['skid']},{t:'Open the filler cap, then remove the drain plug and let it drain.',f:'engine',h:['drain']},{t:'Unscrew the oil filter with a cup wrench.',f:'engine'},{t:'Oil the new filter seal and tighten to 11 Nm.',f:'engine'},{t:'Drain plug with a new sealing ring to 42 Nm.',f:'engine',h:['drain','ring']},{t:'Fill 4.0 L of 5W-40 and close the cap.',f:'m_cap'},{t:'Run warm, wait five minutes, check the sight glass. Refit the skid plate.',f:'m_minmax'}],
+  tools:['Torque wrench','Hex key for the drain plug','Filter cup wrench','Torx T30','Drain pan'],parts:['4 L SAE 5W-40','Oil filter (Hiflo HF160, BMW, Mahle OC 619)','Drain plug sealing ring'],notes:['Not in the rider\'s manual: torques come from other sources, confirm them.','The dash service reminder is reset with a diagnostic tool.']},
+ {id:'g-fd',t:'Final drive oil change',time:'30 min',src:'o',k:'final drive aksonas axonas kardan shaft gear oil 70W-80 diaforiko',thumb:'fd',
+  hs:{fdfill:{n:9,name:'Final drive filler plug'},fddrain:{n:10,name:'Final drive drain plug'},fill:{n:'F',name:'Oil filler plug, top',tq:'20–25 Nm',tqs:'o',spec:'M12 × 1.5',note:'Open this first so you know you can refill.'},fdrain:{n:'D',name:'Oil drain plug, bottom',tq:'20 Nm',tqs:'o',spec:'M12 × 1'},ring:{n:'R',name:'Sealing rings',note:'New rings on both plugs.'}},
+  steps:[{t:'Ride a few km to warm the oil. Centre stand.',f:'service',h:['fdfill','fddrain']},{t:'Remove the filler plug first.',f:'fd',h:['fill']},{t:'Remove the drain plug and let it drain. Metal flakes or milky oil need a workshop.',f:'fd',h:['fdrain']},{t:'Drain plug with a new ring to 20 Nm.',f:'fd',h:['fdrain','ring']},{t:'Fill exactly 180 ml of SAE 70W-80 hypoid oil.',f:'fd',h:['fill']},{t:'Fit the filler plug with a new ring.',f:'fd',h:['fill','ring']}],
+  tools:['Torque wrench','Syringe or measuring bottle'],parts:['180 ml SAE 70W-80 hypoid (BMW Hypoid Axle G3)','Two sealing rings'],notes:['BMW interval: every 20,000 km or two years.','Torques come from other sources: confirm them.']},
+ {id:'g-pads',t:'Brake pad replacement',time:'40 min',src:'o',k:'brake pads takakia frena allagi caliper dagkana',thumb:'cal_rear',
+  hs:{cal:{n:4,name:'Front caliper mounting bolts',tq:'38 Nm',note:'Value from the BMW rider\'s manual.'},pin:{n:'P',name:'Pad retaining pin'},bleed:{n:'B',name:'Bleed screw',tq:'10 Nm',tqs:'o'},rcal:{n:'C',name:'Rear caliper bolts',tq:'24 / 28 Nm',tqs:'o',note:'24 Nm for M8 × 25, 28 Nm for M8 × 30.'},rpad:{n:'P',name:'Rear brake pads'},rbleed:{n:'B',name:'Rear bleed screw'}},
+  steps:[{t:'Front: remove both caliper bolts and lift the caliper off the disc.',f:'cal_front',h:['cal']},{t:'Remove the pad pin and clip, take the old pads out. Note how the spring plate sits.',f:'cal_front',h:['pin']},{t:'Clean the caliper. Push the pistons back slowly while watching the fluid reservoir.',f:'cal_front'},{t:'Fit the new pads, spring plate, pin and clip. Refit the caliper, bolts 38 Nm.',f:'cal_front',h:['cal','pin']},{t:'Rear: caliper bolts 24 / 28 Nm, pads as at the front.',f:'cal_rear',h:['rcal','rpad']},{t:'Pump the lever and pedal until firm. Bed the pads in gently for 200 km.',f:'cal_rear'}],
+  tools:['Torque wrench','Brake cleaner','Piston spreader'],parts:['Front pad set ×2 (Brembo 07BB38SA or BMW)','Rear pad set'],notes:['BMW asks for brake work by a specialist. The pad steps come from other sources.']},
+ {id:'g-plugs',t:'Spark plugs and valve clearance',time:'2 h',src:'o',k:'spark plugs mpouzi valves valvides clearance diakeno ngk',thumb:'service',
+  hs:{plug:{n:3,name:'Spark plug',tq:'12 Nm',tqs:'o',spec:'NGK LMAR8AI-10, thin-wall 14 mm socket'},hcg:{n:4,name:'Cylinder head cover',tq:'10 Nm',tqs:'o'},vin:{n:'I',name:'Intake valve clearance',spec:'0.10–0.17 mm, cold'},vex:{n:'E',name:'Exhaust valve clearance',spec:'0.34–0.41 mm, cold'}},
+  steps:[{t:'Cold engine, 35 °C at most.',f:'service',h:['plug','hcg']},{t:'Remove the cylinder guard and head cover.',f:'service',h:['hcg']},{t:'Pull the coil and remove the plug.',f:'service',h:['plug']},{t:'Turn the engine to compression TDC on that side.'},{t:'Measure intake and exhaust clearances with feeler gauges.',f:'pv',h:['vin','vex']},{t:'Out of range: shims needed, usually a workshop job.',f:'pv'},{t:'New plug 12 Nm, coil, head cover 10 Nm.',f:'service',h:['plug','hcg']}],
+  tools:['Torque wrench','Thin-wall 14 mm plug socket','Feeler gauges'],parts:['2 × NGK LMAR8AI-10'],notes:['Both due every 20,000 km.','Clearances and torques are not in the rider\'s manual: confirm them.']}
+];
+GUIDES.forEach(g=>{let last=g.steps.find(s=>s.f);last=last?last.f:'service';g.steps.forEach(s=>{if(s.f)last=s.f;else s.f=last})});
+
+/* ---------- images: own files, or the private data repository when the public site has none ---------- */
+const imgCache={};
+async function privImg(path){if(imgCache[path])return imgCache[path];const c=cfg();if(!c.token)return null;
+  try{const r=await fetch('https://api.github.com/repos/'+c.owner+'/'+c.repo+'/contents/'+path,{headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github.raw'}});if(!r.ok)return null;
+    const u=URL.createObjectURL(await r.blob());imgCache[path]=u;return u}catch(e){return null}}
+function imgFail(el){if(el.dataset.tried)return;el.dataset.tried=1;const p=el.dataset.p;
+  privImg(p).then(u=>{if(u)el.src=u;else{el.closest('.fimg,.gthumb,.locimg')?.classList.add('noimg')}})}
+
+/* ---------- manual view ---------- */
+let G=null;
+function hi(t){t=esc(T(t));if(!q)return t;try{return t.replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'),'<mark>$1</mark>')}catch(e){return t}}
+const srcTag=s=>`<span class="src ${s}">${s==='b'?'BMW manual':s==='o'?'Other sources':'BMW manual + other'}</span>`;
+const IMG=(p,cls)=>`<img class="${cls||''}" src="${p}" data-p="${p}" alt="" loading="lazy" onerror="imgFail(this)">`;
+function gThumb(g){const f=FIGS[g.thumb];return `<div class="gthumb">${f?IMG(f.src):''}</div>`}
+function schedGrid(){const cur=curKm(),col=Math.min(10,Math.max(1,Math.ceil((cur||1)/10000)));
+  return `<div class="sched"><table><tr><th></th>${[1,2,3,4,5,6,7,8,9,10].map(i=>`<th class="${i===col?'now':''}">${i*10}k</th>`).join('')}<th>Time</th></tr>
+  ${SCHED.map(r=>`<tr><td>${hi(r[0])}</td>${[1,2,3,4,5,6,7,8,9,10].map(i=>{const on=r[1]==='all'||(r[1]==='even'&&i%2===0);return `<td class="${i===col?'now':''}">${on?'<i></i>':''}</td>`}).join('')}<td class="tm">${r[3]?r[3]+(/^\d+$/.test(r[3])?' mo':''):''}</td></tr>`).join('')}</table></div>
+  <div class="small mute">Whichever comes first, km or time. * yearly only when riding off-road. Gold column: where your bike is now (${km(cur)} km).</div>`}
+function vManual(){
+  const f=nrm(q),m=s=>!f||nrm(s).includes(f)||(LANG==='el'&&nrm(T(s)).includes(f));
+  const Gs=GUIDES.filter(x=>m(x.t)||m(x.k)||x.steps.some(s=>m(s.t))||Object.values(x.hs).some(h=>m(h.name)||m(h.tq)||m(h.note)||m(h.spec))||x.parts.some(m)||x.notes.some(m));
+  const TQf=TQ.filter(r=>m(r[0])||m(r[1])||m(r[2])),P=SPEC.filter(r=>m(r[0])||m(r[1])),Fz=FUSES.filter(r=>r.some(m)),Tk=TOOLKIT.filter(r=>r.some(m)),Sc=!f||SCHED.some(r=>m(r[0]))||m('schedule service interval');
+  const none=!Gs.length&&!TQf.length&&!P.length&&!Fz.length&&!Tk.length&&!Sc;
+  return head('Manual','Guides, torques, specifications')+`<div class="stack">
+   <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search: oil, 60 Nm, frena, fuse" value="${esc(q)}" autocomplete="off"></div>
+   <div id="mres" class="stack">${none?`<div class="empty">Nothing found for "${esc(q)}".</div>`:''}
+   ${Gs.length?`<h3>Step by step guides</h3><div class="ggrid">${Gs.map(x=>`<button class="gcard" data-guide="${x.id}">${gThumb(x)}<div class="gtxt"><b>${hi(x.t)}</b><div class="row between" style="margin-top:6px">${srcTag(x.src)}<span class="small mute">${x.time}</span></div></div></button>`).join('')}</div>`:''}
+   ${Sc?`<h3>Maintenance schedule</h3><div class="card">${schedGrid()}</div>`:''}
+   ${TQf.length?`<h3>Tightening torques</h3><div class="card"><table>${TQf.map((r,i)=>`${i===0||TQf[i-1][0]!==r[0]?`<tr><th colspan="2">${hi(r[0])}</th></tr>`:''}<tr><td>${hi(r[1])}<div>${srcTag(r[3])}</div></td><td class="v">${hi(r[2])}</td></tr>`).join('')}</table></div>`:''}
+   ${P.length?`<h3>Fluids and specifications</h3><div class="card"><table>${P.map(r=>`<tr><td class="mute">${hi(r[0])}</td><td>${hi(r[1])}${r[2]==='o'?` ${srcTag('o')}`:''}</td></tr>`).join('')}</table></div>`:''}
+   ${Fz.length?`<h3>Fuses</h3><div class="card"><table>${Fz.map(r=>`<tr><td>${hi(r[0])}<div class="small mute">${hi(r[2])}</div></td><td class="v">${hi(r[1])}</td></tr>`).join('')}</table></div>`:''}
+   ${Tk.length?`<h3>On-board toolkit</h3><div class="card"><table>${Tk.map(r=>`<tr><td>${hi(r[0])}</td><td class="mute">${hi(r[1])}</td></tr>`).join('')}</table></div>`:''}
+   <div class="banner info small">Green tags come from your BMW rider's manual. Amber tags come from other published sources: confirm them before you rely on them. Pictures: BMW rider's manual and BMW parts catalogue, for your own use.</div>
+   ${S.bike.manual?`<a class="btn sec wide" href="${esc(S.bike.manual)}" target="_blank" rel="noopener" style="text-decoration:none">Open the BMW rider's manual</a>`:''}
+   </div></div>`;
+}
+function figHTML(fid,g){
+  const H=(hid,x,y)=>{const h=g.hs[hid];return h?`<g class="hs" data-h="${hid}" transform="translate(${x} ${y})" role="button" aria-label="${esc(h.name)}"><circle class="hr" r="12"/><circle class="hb" r="11"/><text y="4">${h.n}</text></g>`:''};
+  const sv=SVGFIG[fid];
+  if(sv)return `<div class="fimg svgf">${sv.h(H)}</div><div class="fcap">${sv.cap}</div>`;
+  const f=FIGS[fid];if(!f)return '';
+  const loc=f.loc?`<div class="loc"><div class="locimg">${IMG(LOCIMG[f.loc.img])}<span class="lring" style="left:${f.loc.x}%;top:${f.loc.y}%"></span></div></div>`:'';
+  return `<div class="fimg" style="aspect-ratio:${f.vw}/${f.vh}">${IMG(f.src)}<svg viewBox="0 0 ${f.vw} ${f.vh}">${f.hs.map(([id,x,y])=>H(id,x,y)).join('')}</svg>
+   <div class="noimgmsg">Pictures not found. On the GitHub version, put the img folder into your private data repository.</div></div>
+   <div class="fcap">${loc}<span>${f.cap}</span></div>
+   ${f.legend?`<div class="legend">${f.legend.map(([n,t])=>`<div><b>${n}</b><span>${esc(t)}</span></div>`).join('')}</div>`:''}`;
+}
+function openGuide(id){const g=GUIDES.find(a=>a.id===id);if(!g)return;G={g,step:-1,sel:null,fig:g.steps[0].f};
+  const tqList=Object.entries(g.hs).filter(([,h])=>h.tq&&!/^b\d$/.test(h.n+'')&&!/^b\d$/.test(''));
+  const figs=[...new Set(g.steps.map(s=>s.f))];
+  sheet(g.t,`<div class="guide stack"><div class="row between"><span class="small mute">${g.time==='Overview'?'Overview':'About '+g.time}</span>${srcTag(g.src)}</div>
+   <div class="dia" id="dia"></div>
+   <div class="hinfo" id="hinfo"></div>
+   ${tqList.length?`<div class="chips">${tqList.filter(([k])=>!/^b\d$/.test(k)).map(([k,h])=>`<button class="chip" data-hsel="${k}"><b>${h.n}</b> · ${h.tq}</button>`).join('')}</div>`:''}
+   <div class="player card"><div class="row between"><span class="eyebrow" id="gpos"></span><div class="row" style="gap:8px"><button class="btn sm sec" data-gstep="prev" aria-label="Previous step">‹</button><button class="btn sm pri" data-gstep="next" id="gnext">Start</button></div></div>
+    <div class="gstep" id="gstep"></div><div class="dots" id="gdots">${g.steps.map((_,i)=>`<button data-gstep="${i}" aria-label="Step ${i+1}"></button>`).join('')}</div></div>
+   ${figs.length>1?`<div><h3 style="margin-bottom:8px">Pictures</h3><div class="fstrip">${figs.map(f=>`<button data-gfig="${f}">${SVGFIG[f]?'<span class="fs-svg">'+SVGFIG[f].cap+'</span>':IMG(FIGS[f].src)}</button>`).join('')}</div></div>`:''}
+   <div><h3 style="margin-bottom:10px">All steps</h3><ol>${g.steps.map((s,i)=>`<li data-gstep="${i}"><span>${s.t}</span></li>`).join('')}</ol></div>
+   ${g.tools.length?`<div><h3 style="margin-bottom:8px">Tools</h3><ul>${g.tools.map(t=>`<li>${t}</li>`).join('')}</ul></div>`:''}
+   ${g.parts.length?`<div><h3 style="margin-bottom:8px">Parts</h3><ul>${g.parts.map(t=>`<li>${t}</li>`).join('')}</ul></div>`:''}
+   ${g.notes.length?`<div><h3 style="margin-bottom:8px">Good to know</h3><ul>${g.notes.map(t=>`<li>${t}</li>`).join('')}</ul></div>`:''}</div>`);
+  gUpdate(true);
+}
+function gUpdate(force){if(!G)return;const g=G.g,st=G.step>=0?g.steps[G.step]:null;
+  const want=st?st.f:G.fig,d=$('#dia');if(!d)return;
+  if(force||d.dataset.f!==want){G.fig=want;d.dataset.f=want;d.classList.remove('fade');void d.offsetWidth;d.innerHTML=figHTML(want,g);d.classList.add('fade')}
+  const lit=G.sel?[G.sel]:st&&st.h?st.h:[];
+  $$('#dia .hs').forEach(e=>e.classList.toggle('on',lit.includes(e.dataset.h)));
+  const svg=$('#dia svg');if(svg)svg.classList.toggle('st1',!!(st&&st.f==='rw_order'));
+  $('#gpos').textContent=G.step<0?g.steps.length+' steps':'Step '+(G.step+1)+' of '+g.steps.length;
+  $('#gstep').innerHTML=G.step<0?'<span class="mute">Press Start to go step by step, or tap a gold number on the picture.</span>':esc(st.t);
+  $('#gnext').textContent=G.step<0?'Start':G.step===g.steps.length-1?'Done':'Next';
+  $$('#gdots button').forEach((b,i)=>b.classList.toggle('on',i===G.step));
+  $$('.guide ol li').forEach((li,i)=>li.classList.toggle('on',i===G.step));
+  $$('.fstrip button').forEach(b=>b.classList.toggle('on',b.dataset.gfig===G.fig));
+  const h=G.sel?g.hs[G.sel]:null;
+  $('#hinfo').innerHTML=h?`<div class="row" style="align-items:flex-start"><span class="hnum">${h.n}</span><div class="grow"><b>${esc(h.name)}</b>${h.spec?`<div class="small mute">${esc(h.spec)}</div>`:''}${h.tool?`<div class="small mute">Tool: ${esc(h.tool)}</div>`:''}${h.note?`<div class="small" style="margin-top:4px">${esc(h.note)}</div>`:''}</div>${h.tq?`<div class="htq"><b>${h.tq}</b>${srcTag(h.tqs||(g.src==='o'?'o':'b'))}</div>`:''}</div>`
+   :st&&st.h?`<div class="small mute">${esc(T('Highlighted:'))} ${st.h.map(k=>g.hs[k]?g.hs[k].n+' '+esc(T(g.hs[k].name)):'').filter(Boolean).join(' · ')}</div>`:'<div class="small mute">Tap a gold number to see what it is and its torque.</div>';
+  translateDOM($('#sheet'));
+}
+
+/* ---------- sheet + toast ---------- */
+function sheet(title,html){$('#stitle').textContent=T(title);$('#sbody').innerHTML=html;translateDOM($('#sheet'));$('#sbody').scrollTop=0;$('#app').classList.add('open')}
+function closeSheet(){$('#app').classList.remove('open');G=null}
+let tt;function toast(msg,canUndo){$('#tmsg').textContent=T(msg);$('#tundo').hidden=!canUndo;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),4000)}
+$('#tundo').onclick=()=>{if(!undo)return;S=JSON.parse(undo);undo=null;S.updated=Date.now();persist();render();$('#toast').classList.remove('on');queueSync()};
+$('#sclose').onclick=closeSheet;$('#scrim').onclick=closeSheet;
+const val=id=>($('#'+id)||{}).value||'';
+
+/* ---------- forms ---------- */
+function fOdo(){const c=curKm();
+  sheet('Update kilometres',`<label>Kilometres on the dash<input id="f-km" inputmode="numeric" placeholder="${c||'e.g. 34500'}"></label>
+   <label>Date<input id="f-d" type="date" value="${iso()}"></label><button class="btn pri wide" data-save="odo">Save</button>
+   ${S.odo.length?`<h3>Earlier readings</h3><div>${[...S.odo].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,12).map(o=>`<div class="item row between"><span class="num">${km(o.km)} km</span><span class="row"><span class="small mute">${fd(o.d)}</span><button class="x" data-delodo="${o.id}" aria-label="Delete">×</button></span></div>`).join('')}</div>`:''}`);
+  setTimeout(()=>$('#f-km').focus(),350)}
+function lineRow(t,c){return `<div class="line"><input class="l-t" placeholder="Part or work" value="${esc(t||'')}"><input class="l-c" inputmode="decimal" placeholder="€" value="${c??''}"><button class="x" data-rmline aria-label="Remove">×</button></div>`}
+function fEntry(id,pre){
+  const e=id?S.entries.find(x=>x.id===id):Object.assign({kind:'diy',d:iso(),km:curKm()||'',tasks:[],items:[{}]},pre||{});
+  sheet(id?'Edit entry':'New entry',`<div class="seg" id="f-kind">${Object.entries(KIND).map(([k,l])=>`<button class="${e.kind===k?'on':''}" data-kind="${k}">${l}</button>`).join('')}</div>
+   <div class="g2"><label>Date<input id="f-d" type="date" value="${e.d}"></label><label>Kilometres<input id="f-km" inputmode="numeric" value="${e.km??''}"></label></div>
+   <label>Title<input id="f-title" placeholder="e.g. 20,000 km service" value="${esc(e.title||'')}"></label>
+   <label>Where (dealer or shop)<input id="f-where" placeholder="Optional" value="${esc(e.where||'')}"></label>
+   <div><div class="eyebrow" style="margin-bottom:8px">Work done (resets the reminder)</div><div class="chips" id="f-tasks">${ITEMS.map(i=>`<button class="chip ${(e.tasks||[]).includes(i.id)?'on':''}" data-task="${i.id}">${i.n}</button>`).join('')}</div></div>
+   <div><div class="eyebrow" style="margin-bottom:8px">Parts, oil and labour costs</div><div class="stack" id="f-lines" style="gap:8px">${(e.items&&e.items.length?e.items:[{}]).map(i=>lineRow(i.t,i.c)).join('')}</div>
+    <div class="row between" style="margin-top:10px"><button class="btn sm sec" data-addline>Add a line</button><b class="num gold" id="f-tot"></b></div></div>
+   <label>Notes<textarea id="f-note" rows="2">${esc(e.note||'')}</textarea></label>
+   <button class="btn pri wide" data-save="entry" data-id="${id||''}">Save</button>${id?`<button class="btn dan wide" data-del="entry" data-id="${id}">Delete entry</button>`:''}`);
+  sumLines()}
+function sumLines(){const t=$$('.l-c').reduce((a,i)=>a+(num(i.value)||0),0);if($('#f-tot'))$('#f-tot').textContent=t?'Total '+eur(t):''}
+function fTyre(id){
+  const t=id?S.tyres.find(x=>x.id===id):{pos:'R',d:iso(),km:curKm()||''};
+  sheet(id?'Edit tyre':'New tyre',`<div class="seg" id="f-pos">${[['F','Front'],['R','Rear']].concat(id?[]:[['B','Both']]).map(([k,l])=>`<button class="${t.pos===k?'on':''}" data-pos="${k}">${l}</button>`).join('')}</div>
+   <div class="g2"><label>Date fitted<input id="f-d" type="date" value="${t.d}"></label><label>Kilometres<input id="f-km" inputmode="numeric" value="${t.km??''}"></label></div>
+   <div class="g2"><label>Brand<input id="f-brand" placeholder="e.g. Michelin" value="${esc(t.brand||'')}"></label><label>Model<input id="f-model" placeholder="e.g. Anakee Road" value="${esc(t.model||'')}"></label></div>
+   <label>Cost with fitting (€). For both tyres, enter the total<input id="f-cost" inputmode="decimal" value="${t.cost??''}"></label>
+   <label>Notes<input id="f-note" value="${esc(t.note||'')}"></label>
+   <button class="btn pri wide" data-save="tyre" data-id="${id||''}">Save</button>${id?`<button class="btn dan wide" data-del="tyre" data-id="${id}">Delete tyre</button>`:''}`)}
+function fItem(id){const it=ITEMS.find(i=>i.id===id),s=stat(it);
+  sheet(it.n,`<div class="row">${ring(s.pct,s.state,s.state==='unknown'?'?':Math.round(Math.min(s.pct,9.99)*100)+'%')}<div class="grow"><span class="pill ${s.state}">${PL[s.state]}</span><div style="margin-top:8px">${statText(s)}</div></div></div>
+   <div class="card"><div class="tq"><span class="mute">Interval</span><b>${[s.I.km?km(s.I.km)+' km':'',s.I.mo?s.I.mo+' months':''].filter(Boolean).join(' / ')}</b>
+    <span class="mute">Last done</span><b>${s.L?fd(s.L.d)+(s.L.km!=null?' · '+km(s.L.km)+' km':''):'no record'}</b>
+    ${s.dueKm?`<span class="mute">Due at</span><b>${km(s.dueKm)} km</b>`:''}${s.dueDate?`<span class="mute">Due by</span><b>${fd(s.dueDate)}</b>`:''}</div></div>
+   <div class="small mute">${it.d}</div>
+   <button class="btn pri wide" data-done="${id}">Log it as done</button>${it.g?`<button class="btn sec wide" data-guide="${it.g}">Open the guide</button>`:''}`)}
+
+/* ---------- settings ---------- */
+function fSettings(){const c=cfg(),b=S.bike;
+  sheet('Settings',`<div><div class="eyebrow" style="margin-bottom:8px">Language</div><div class="seg"><button class="${LANG==='en'?'on':''}" data-lang="en">English</button><button class="${LANG==='el'?'on':''}" data-lang="el">Ελληνικά</button></div></div>${cdb?`<div class="banner info small">Your data is saved with this page in your Claude account and shows on every device where you open it. <span id="c-msg2">${esc(syncMsg)}</span></div>`:''}<h3>My bike</h3>
+   <div class="g2"><label>Name<input id="b-name" value="${esc(b.name)}"></label><label>Year<input id="b-year" inputmode="numeric" value="${esc(b.year)}"></label></div>
+   <label>Description<input id="b-trim" value="${esc(b.trim)}"></label>
+   <div class="g2"><label>Plate<input id="b-plate" value="${esc(b.plate)}"></label><label>First registration<input id="b-reg" type="date" value="${esc(b.reg)}"></label></div>
+   <label>Frame number (VIN)<input id="b-vin" value="${esc(b.vin)}"></label>
+   <div class="g2"><label>Bought on<input id="b-pd" type="date" value="${esc((b.purchase||{}).d||'')}"></label><label>Price (€)<input id="b-pp" inputmode="decimal" value="${(b.purchase||{}).price??''}"></label></div>
+   <label>Kilometres when bought<input id="b-pk" inputmode="numeric" value="${(b.purchase||{}).km??''}"></label>
+   <label>Link to the BMW rider's manual (PDF)<input id="b-manual" type="url" placeholder="https://" value="${esc(b.manual||'')}"></label>
+   <div class="row"><button class="btn sec sm" data-act="photo">Use my own photo</button>${localStorage.getItem(PH)?'<button class="btn sec sm" data-act="nophoto">Back to the drawing</button>':''}</div>
+   <button class="btn pri wide" data-save="bike">Save bike details</button>
+   <h3 style="margin-top:8px">Service history PDF</h3><button class="btn sec wide" data-act="pdf">Create PDF of the full history</button>
+   <h3 style="margin-top:8px">GitHub sync</h3><div class="small mute">${cdb?'Only for the version on GitHub Pages. Inside Claude it is not needed and cannot connect.':'Saves your data in your private repository, so it is safe and shows on every phone.'}</div>
+   <div class="g2"><label>GitHub user<input id="c-owner" autocapitalize="off" value="${esc(c.owner||'')}"></label><label>Data repository<input id="c-repo" autocapitalize="off" placeholder="gs1250-data" value="${esc(c.repo||'')}"></label></div>
+   <label>Token<input id="c-token" type="password" autocomplete="off" value="${esc(c.token||'')}"></label>
+   <div class="row"><button class="btn pri sm" data-save="sync">Save and sync now</button><span class="small mute" id="c-msg">${syncMsg}</span></div>
+   <h3 style="margin-top:8px">Monthly reminder</h3><div class="small mute">A notification once a month to enter your kilometres, and when the yearly oil change is due. Needs GitHub sync and the app on the Home Screen.</div>
+   <label>Day of the month<select id="n-day">${[1,5,10,15,20,25].map(d=>`<option ${S.day==d?'selected':''}>${d}</option>`).join('')}</select></label>
+   <div class="row"><button class="btn sec sm" data-act="push">Turn on notifications</button><span class="small mute" id="n-msg"></span></div>
+   <h3 style="margin-top:8px">Service intervals</h3>
+   ${ITEMS.map(i=>{const v=iv(i);return `<div class="line" style="grid-template-columns:1fr 84px 64px"><span class="small">${i.n}</span><input class="iv-km" data-id="${i.id}" inputmode="numeric" value="${v.km||''}" placeholder="km" aria-label="km"><input class="iv-mo" data-id="${i.id}" inputmode="numeric" value="${v.mo||''}" placeholder="mo" aria-label="months"></div>`}).join('')}
+   <button class="btn sec wide" data-save="iv">Save intervals</button>
+   <h3 style="margin-top:8px">Backup file</h3><div class="row"><button class="btn sec sm" data-act="export">Download backup</button><button class="btn sec sm" data-act="import">Load backup</button></div>
+   <div class="small mute" style="text-align:center;margin-top:6px">Version ${VERSION}</div>`)}
+
+/* ---------- actions ---------- */
+document.addEventListener('click',ev=>{
+  const hs=ev.target.closest('.hs');if(hs&&G){G.sel=G.sel===hs.dataset.h?null:hs.dataset.h;gUpdate();return}
+  const gs=ev.target.closest('[data-gstep]');if(gs&&G){const v=gs.dataset.gstep,n=G.g.steps.length;G.sel=null;
+    if(v==='next'){if(G.step===n-1){G.step=-1}else G.step++}else if(v==='prev')G.step=Math.max(-1,G.step-1);else G.step=+v;gUpdate();return}
+  const t=ev.target.closest('button,a');if(!t)return;const d=t.dataset;
+  if(d.hsel&&G){G.sel=d.hsel;gUpdate();return}
+  if(d.lang){LANG=d.lang;try{localStorage.setItem('gs1250.lang',LANG)}catch(e){}document.documentElement.lang=LANG;closeSheet();render();queueSync();setTimeout(fSettings,350);return}
+  if(d.gfig&&G){G.step=-1;G.sel=null;G.fig=d.gfig;gUpdate();return}
+  if(d.tab){tab=d.tab;render();return}
+  if(d.sub){sub.service=d.sub;render();return}
+  if(d.item){fItem(d.item);return}
+  if(d.entry){fEntry(d.entry);return}
+  if(d.tyre){fTyre(d.tyre);return}
+  if(d.guide){openGuide(d.guide);return}
+  if(d.done){fEntry(null,{tasks:[d.done],title:ITEMS.find(i=>i.id===d.done).n});return}
+  if(d.kind){$$('#f-kind button').forEach(b=>b.classList.toggle('on',b===t));return}
+  if(d.pos){$$('#f-pos button').forEach(b=>b.classList.toggle('on',b===t));return}
+  if(d.task){t.classList.toggle('on');return}
+  if('addline' in d){$('#f-lines').insertAdjacentHTML('beforeend',lineRow());return}
+  if('rmline' in d){t.parentNode.remove();sumLines();return}
+  if(d.delodo){mutate(()=>S.odo=S.odo.filter(o=>o.id!==d.delodo),'Reading deleted');fOdo();return}
+  if(d.del){closeSheet();mutate(()=>{if(d.del==='entry')S.entries=S.entries.filter(e=>e.id!==d.id);else S.tyres=S.tyres.filter(e=>e.id!==d.id)},'Deleted');return}
+  if(d.save)return doSave(d.save,d.id);
+  if(d.act)return doAct(d.act);
+  if(t.id==='fab'){tab==='tyres'?fTyre():fEntry(null,tab==='costs'?{kind:'parts',tasks:[]}:null)}
+});
+document.addEventListener('input',ev=>{
+  if(ev.target.classList.contains('l-c'))sumLines();
+  if(ev.target.id==='q'){q=ev.target.value.trim();const tmp=document.createElement('div');tmp.innerHTML=vManual();$('#mres').innerHTML=tmp.querySelector('#mres').innerHTML;translateDOM($('#mres'))}
+});
+function doSave(k,id){
+  if(k==='odo'){const v=num(val('f-km')),d=val('f-d')||iso();if(v==null)return toast('Enter the kilometres');
+    const c=curKm();if(v<c&&lowOk!==v){lowOk=v;return toast('Lower than your last reading ('+km(c)+' km). Tap Save again to keep it.')}
+    closeSheet();mutate(()=>S.odo.push({id:uid(),d,km:Math.round(v)}),'Kilometres saved');return}
+  if(k==='entry'){const kind=($('#f-kind .on')||{dataset:{kind:'diy'}}).dataset.kind;
+    const items=$$('#f-lines .line').map(l=>({t:l.querySelector('.l-t').value.trim(),c:num(l.querySelector('.l-c').value)||0})).filter(i=>i.t||i.c);
+    const e={id:id||uid(),kind,d:val('f-d')||iso(),km:num(val('f-km')),title:val('f-title').trim(),where:val('f-where').trim(),tasks:$$('#f-tasks .on').map(b=>b.dataset.task),items,note:val('f-note').trim()};
+    if(e.km!=null)e.km=Math.round(e.km);if(!e.title&&!e.tasks.length&&!items.length)return toast('Add a title, some work or a cost');
+    closeSheet();mutate(()=>{const i=S.entries.findIndex(x=>x.id===e.id);i<0?S.entries.push(e):S.entries[i]=e},'Entry saved');return}
+  if(k==='tyre'){const pos=($('#f-pos .on')||{dataset:{pos:'R'}}).dataset.pos,v=num(val('f-km')),cost=num(val('f-cost'));if(v==null)return toast('Enter the kilometres');
+    const base={d:val('f-d')||iso(),km:Math.round(v),brand:val('f-brand').trim(),model:val('f-model').trim(),note:val('f-note').trim()};
+    closeSheet();mutate(()=>{if(id){Object.assign(S.tyres.find(x=>x.id===id),base,{pos,cost})}
+      else(pos==='B'?['F','R']:[pos]).forEach(p=>S.tyres.push(Object.assign({id:uid(),pos:p,cost:cost!=null&&pos==='B'?Math.round(cost*50)/100:cost},base)))},'Tyre saved');return}
+  if(k==='bike'){mutate(()=>Object.assign(S.bike,{name:val('b-name').trim()||'R 1250 GS',trim:val('b-trim').trim(),year:val('b-year').trim(),plate:val('b-plate').trim(),reg:val('b-reg'),vin:val('b-vin').trim(),purchase:{d:val('b-pd'),price:num(val('b-pp')),km:num(val('b-pk'))},manual:val('b-manual').trim()}),'Bike details saved');return}
+  if(k==='iv'){mutate(()=>{$$('.iv-km').forEach(i=>{(S.iv[i.dataset.id]=S.iv[i.dataset.id]||{}).km=num(i.value)||0});$$('.iv-mo').forEach(i=>{S.iv[i.dataset.id].mo=num(i.value)||0})},'Intervals saved');return}
+  if(k==='sync'){localStorage.setItem(CF,JSON.stringify({owner:val('c-owner').trim(),repo:val('c-repo').trim(),token:val('c-token').trim()}));sync(true);return}
+}
+function doAct(a){
+  if(a==='settings')return fSettings();
+  if(a==='odo')return fOdo();
+  if(a==='pdf'){closeSheet();toast('Creating the PDF…');setTimeout(()=>saveFile('GS1250-service-history-'+iso()+'.pdf',makeReport()),60);return}
+  if(a==='export'){saveFile('gs1250-backup-'+iso()+'.json',new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));return}
+  if(a==='import'||a==='photo'){const i=document.createElement('input');i.type='file';i.accept=a==='photo'?'image/*':'.json,application/json';
+    i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();
+      if(a==='import'){r.onload=()=>{try{const s=JSON.parse(r.result);if(!s.v||!s.entries)throw 0;closeSheet();mutate(()=>S=Object.assign(blank(),s),'Backup loaded')}catch(e){toast('This file is not a GS Log backup')}};r.readAsText(f)}
+      else savePhoto(f)};i.click();return}
+  if(a==='nophoto'){localStorage.removeItem(PH);if(cdb)cdb.doc('gs1250/photo').delete().catch(()=>{});closeSheet();render();return}
+  if(a==='push')return enablePush();
+}
+
+/* ---------- bike photo: decode, shrink, refuse blank results ---------- */
+async function savePhoto(f){
+  toast('Reading the photo…');
+  const draw=src=>{const w=Math.min(900,src.width||900),c=document.createElement('canvas');c.width=w;c.height=Math.round((src.height||600)*w/(src.width||900));const x=c.getContext('2d');x.drawImage(src,0,0,c.width,c.height);
+    const d=x.getImageData(0,0,c.width,c.height).data;let mn=255,mx=0;for(let i=0;i<d.length;i+=4*97){const v=d[i]+d[i+1]+d[i+2];if(v<mn)mn=v;if(v>mx)mx=v}return mx-mn>30?c:null};
+  let c=null;
+  try{if(window.createImageBitmap)c=draw(await createImageBitmap(f))}catch(e){}
+  if(!c){try{const url=URL.createObjectURL(f);const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=url});if(im.decode)await im.decode().catch(()=>{});c=draw(im);URL.revokeObjectURL(url)}catch(e){}}
+  if(!c){toast('This photo could not be read. Try a screenshot of it, or a JPEG.');return}
+  let q=.78,d=c.toDataURL('image/jpeg',q);while(d.length>240000&&q>.4){q-=.08;d=c.toDataURL('image/jpeg',q)}
+  try{localStorage.setItem(PH,d)}catch(e){}
+  if(cdb)cdb.doc('gs1250/photo').set({data:d}).catch(()=>toast('The photo shows here but could not be saved in Claude'));
+  closeSheet();render();toast('Photo saved');
+}
+
+/* ---------- PDF report: pages drawn on canvas, then packed into a PDF file ---------- */
+function makeReport(){
+  const W=1240,H=1754,M=84,tw=W-2*M,pages=[];let x,y;
+  const F=(z,w)=>(w||400)+' '+z+'px Helvetica,Arial,sans-serif';
+  const np=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='top';pages.push(c);y=M};
+  const need=h=>{if(y+h>H-M)np()};
+  const UU=userSet();const wrap=(t,w,font)=>{x.font=font;const out=[];for(let para of String(t??'').split('\n')){if(!UU.has(para.trim()))para=T(para);let l='';for(const word of para.split(' ')){const tt=l?l+' '+word:word;if(x.measureText(tt).width>w&&l){out.push(l);l=word}else l=tt}out.push(l)}return out};
+  const h2=t=>{need(120);y+=30;x.font=F(27,700);x.fillStyle='#111';x.fillText(T(t),M,y);y+=40;x.fillStyle='#b08a2e';x.fillRect(M,y,tw,3);y+=10};
+  const table=(cols,rows)=>{let cx=M;const X=cols.map(c=>{const o=cx;cx+=c.w*tw;return o});
+    const draw=(cells,head)=>{const font=F(head?16:20,head?700:400),L=cells.map((t,i)=>wrap(head?T(String(t)).toUpperCase():t,cols[i].w*tw-16,font)),h=Math.max(...L.map(l=>l.length))*27+18;need(h);
+      x.font=font;x.fillStyle=head?'#666':'#111';L.forEach((ls,i)=>ls.forEach((l,k)=>{x.textAlign=cols[i].r?'right':'left';x.fillText(l,cols[i].r?X[i]+cols[i].w*tw-6:X[i]+6,y+10+k*27)}));x.textAlign='left';
+      y+=h;x.fillStyle='#ccc';x.fillRect(M,y,tw,1)};
+    draw(cols.map(c=>c.t),true);if(!rows.length)draw(cols.map((c,i)=>i?'':'None'));rows.forEach(r=>draw(r))};
+  const b=S.bike,C=costs(),tot=C.reduce((a,c)=>a+c.c,0),E=[...S.entries].sort((a,b)=>a.d.localeCompare(b.d)||a.km-b.km),TY=[...S.tyres].sort((a,b)=>a.d.localeCompare(b.d));
+  np();x.fillStyle='#7fc0ff';x.fillRect(M,y,60,8);x.fillStyle='#1f55b8';x.fillRect(M+66,y,60,8);x.fillStyle='#e23b2e';x.fillRect(M+132,y,60,8);y+=26;
+  x.font=F(44,700);x.fillStyle='#111';x.fillText(b.name+' · '+T('Service history'),M,y);y+=58;x.font=F(22);x.fillStyle='#555';x.fillText(b.trim||'',M,y);y+=46;
+  [['Year',b.year||'–'],['Plate',b.plate||'–'],['VIN',b.vin||'–'],['First registration',fd(b.reg)||'–'],['Kilometres',km(curKm())+' km'],['Running costs',eur(tot)+(b.purchase&&b.purchase.price?' (+ '+eur(b.purchase.price)+' '+(LANG==='el'?'αγορά':'purchase')+')':'')]].forEach((r,i)=>{const cx=M+(i%3)*tw/3,cy=y+Math.floor(i/3)*70;
+    x.font=F(15,700);x.fillStyle='#777';x.fillText(T(r[0]).toUpperCase(),cx,cy);x.font=F(23,600);x.fillStyle='#111';x.fillText(r[1],cx,cy+22)});y+=140;
+  h2('Service and repairs');
+  table([{t:'Date',w:.13},{t:'Km',w:.09},{t:'Type',w:.15},{t:'Work and parts',w:.5},{t:'Cost',w:.13,r:1}],E.map(e=>[fd(e.d),e.km!=null?km(e.km):'',KIND[e.kind]+(e.where?'\n'+e.where:''),
+    [e.title||KIND[e.kind]].concat((e.tasks||[]).length?['Done: '+e.tasks.map(t=>(ITEMS.find(i=>i.id===t)||{}).n).filter(Boolean).join(', ')]:[],(e.items||[]).map(i=>'• '+(i.t||'Item')+(i.c?' ('+eur(i.c)+')':'')),e.note?['Note: '+e.note]:[]).join('\n'),entryTotal(e)?eur(entryTotal(e)):'']));
+  h2('Tyres');
+  table([{t:'Fitted',w:.15},{t:'Km',w:.11},{t:'Position',w:.11},{t:'Tyre',w:.33},{t:'Km done',w:.18},{t:'Cost',w:.12,r:1}],TY.map(t=>{const i=tyreInfo(t);return[fd(t.d),km(t.km),t.pos==='F'?'Front':'Rear',[t.brand,t.model].filter(Boolean).join(' '),km(i.done)+(i.active?' (on bike)':''),t.cost?eur(t.cost):'']}));
+  h2('Current service status');
+  table([{t:'Item',w:.36},{t:'Last done',w:.3},{t:'Status',w:.34}],ITEMS.map(it=>{const s=stat(it);return[it.n,s.L?fd(s.L.d)+(s.L.km!=null?' · '+km(s.L.km)+' km':''):'–',PL[s.state]+(s.state!=='unknown'?' · '+statText(s):'')]}));
+  h2('Odometer readings');
+  table([{t:'Date',w:.3},{t:'Km',w:.7}],[...S.odo].sort((a,b)=>a.d.localeCompare(b.d)).map(o=>[fd(o.d),km(o.km)]));
+  y+=24;need(30);x.font=F(16);x.fillStyle='#777';x.fillText(T('Created '+fd(iso())+' with GS 1250 Service Log.'),M,y);
+  return makePDF(pages.map(c=>Uint8Array.from(atob(c.toDataURL('image/jpeg',.88).split(',')[1]),ch=>ch.charCodeAt(0))),W,H);
+}
+function makePDF(jpegs,w,h){
+  const te=new TextEncoder(),parts=[],offs=[];let len=0;
+  const put=v=>{const u=typeof v==='string'?te.encode(v):v;parts.push(u);len+=u.length};
+  const obj=(id,body)=>{offs[id]=len;put(id+' 0 obj\n');body();put('\nendobj\n')};
+  put('%PDF-1.4\n');
+  obj(1,()=>put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>put('<< /Type /Pages /Count '+jpegs.length+' /Kids ['+jpegs.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] >>'));
+  jpegs.forEach((j,i)=>{const p=3+3*i,c='q 595 0 0 842 0 0 cm /Im0 Do Q';
+    obj(p,()=>put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+(p+2)+' 0 R >> >> /Contents '+(p+1)+' 0 R >>'));
+    obj(p+1,()=>put('<< /Length '+c.length+' >>\nstream\n'+c+'\nendstream'));
+    obj(p+2,()=>{put('<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+j.length+' >>\nstream\n');put(j);put('\nendstream')})});
+  const xref=len,n=3+3*jpegs.length;put('xref\n0 '+n+'\n0000000000 65535 f \n');for(let i=1;i<n;i++)put(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+  put('trailer\n<< /Size '+n+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'});
+}
+async function saveFile(name,blob){
+  if(cdl){try{await cdl.save({filename:name,data:blob})}catch(e){if(e&&e.code!=='declined')toast('The file could not be saved here')}return}
+  try{const f=new File([blob],name,{type:blob.type});if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);
+}
+
+/* ---------- storage inside Claude (when the page is opened as a Claude artifact) ---------- */
+let cdb=null,cdl=null,cst,pushing=false,pushAgain=false;
+async function cloudPull(){
+  try{const snap=await cdb.doc('gs1250/state').get(),d=snap.exists?snap.data():null;
+    if(d&&d.updated>(S.updated||0)){S=Object.assign(blank(),JSON.parse(d.json));persist();if(!$('#app').classList.contains('open'))render()}
+    else if((S.updated||0)>(d?d.updated:0))return cloudPush();
+    setSync('ok','Saved in Claude');
+  }catch(e){setSync('err','The saved data could not be reached')}
+}
+async function cloudPush(){
+  if(pushing){pushAgain=true;return}pushing=true;setSync('busy','Saving…');
+  try{await cdb.doc('gs1250/state').set({updated:S.updated,json:JSON.stringify(S)});setSync('ok','Saved in Claude')}
+  catch(e){setSync('err','Not saved in Claude yet. It is kept in this browser.')}
+  pushing=false;if(pushAgain){pushAgain=false;cloudPush()}
+}
+function startCloud(){
+  if(!(window.claude&&window.claude.use))return;
+  window.claude.use('downloads').then(d=>{cdl=d}).catch(()=>{});
+  window.claude.use('db').then(async d=>{if(!d)return;cdb=d;await cloudPull();render();
+    if(!localStorage.getItem(PH)){try{const p=await cdb.doc('gs1250/photo').get();if(p.exists){localStorage.setItem(PH,p.data().data);render()}}catch(e){}}}).catch(()=>{});
+}
+
+/* ---------- GitHub sync ---------- */
+let syncState='',syncMsg='',st0;
+function cfg(){try{return JSON.parse(localStorage.getItem(CF))||{}}catch(e){return{}}}
+function enc(s){const u=new TextEncoder().encode(s);let o='';for(let i=0;i<u.length;i+=8192)o+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(o)}
+function dec(s){const b=atob(s.replace(/\s/g,''));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new TextDecoder().decode(u)}
+async function gh(path,opt){const c=cfg();if(!c.token||!c.owner||!c.repo)throw new Error('Fill in user, repository and token');
+  return fetch('https://api.github.com/repos/'+c.owner+'/'+c.repo+'/contents/'+path+(opt?'':'?t='+Date.now()),Object.assign({headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'}},opt))}
+async function ghRead(path){const r=await gh(path);if(r.status===404)return null;if(r.status===401)throw new Error('GitHub did not accept the token');if(!r.ok)throw new Error('GitHub error '+r.status);
+  const j=await r.json();return{sha:j.sha,data:JSON.parse(dec(j.content))}}
+async function ghWrite(path,data,sha,msg){const r=await gh(path,{method:'PUT',body:JSON.stringify({message:msg,content:enc(JSON.stringify(data,null,1)),sha:sha||undefined})});
+  if(!r.ok)throw new Error(r.status===409||r.status===422?'conflict':'GitHub error '+r.status+'. Check the token has Contents: Read and write');return(await r.json()).content.sha}
+function notifyInfo(){const lo=lastOdo();return{lang:LANG,km:curKm(),odoDate:lo?lo.d:null,day:S.day||1,name:S.bike.name,
+  due:ITEMS.map(it=>{const s=stat(it);return{n:T(it.n),id:it.id,state:s.state,date:s.dueDate||null,kmLeft:s.kmLeft??null}}).filter(x=>x.state!=='unknown')}}
+function setSync(s,m){syncState=s;syncMsg=T(m||'');const d=$('#sdot');if(d)d.className='dot '+s;const c=$('#c-msg');if(c)c.textContent=syncMsg}
+async function sync(manual,again){
+  if(!cfg().token){if(manual)setSync('err','Fill in user, repository and token');return}
+  setSync('busy','Syncing…');
+  try{const r=await ghRead(FILE);
+    if(r&&r.data&&(r.data.updated||0)>(S.updated||0)){S=Object.assign(blank(),r.data);delete S.notify;persist();if(!$('#app').classList.contains('open')||manual)render()}
+    else if(!r||(S.updated||0)>(r.data.updated||0)||JSON.stringify(r.data.notify)!==JSON.stringify(notifyInfo())){
+      if(S.updated||!r)await ghWrite(FILE,Object.assign({},S,{notify:notifyInfo()}),r&&r.sha,'Update from GS Log')}
+    setSync('ok','Synced '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){if(e.message==='conflict'&&!again)return sync(manual,true);setSync('err',e.message==='Failed to fetch'?'No connection. Saved on this phone.':e.message)}
+}
+function queueSync(){clearTimeout(st0);if(cfg().token)st0=setTimeout(sync,1500);if(cdb){clearTimeout(cst);cst=setTimeout(cloudPush,700)}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden||$('#app').classList.contains('open'))return;if(cfg().token)sync();if(cdb)cloudPull()});
+
+/* ---------- push notifications (sent by the workflow in the data repository) ---------- */
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function enablePush(){const say=m=>{const e=$('#n-msg');if(e)e.textContent=T(m)};
+  try{
+    if(!cfg().token)return say('Set up GitHub sync first.');
+    if(!('serviceWorker' in navigator)||!('PushManager' in window))return say('Open the app from the Home Screen icon to use notifications.');
+    say('Working…');if(await Notification.requestPermission()!=='granted')return say('Notifications are blocked for this app in the phone settings.');
+    const reg=await navigator.serviceWorker.ready,cur=await ghRead('push.json'),P=cur?cur.data:{subs:[]};
+    if(!P.pub){const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']);
+      P.pub=b64u(await crypto.subtle.exportKey('raw',kp.publicKey));P.priv=(await crypto.subtle.exportKey('jwk',kp.privateKey)).d}
+    const old=await reg.pushManager.getSubscription();if(old)await old.unsubscribe();
+    const sub=(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(P.pub)})).toJSON();
+    P.subs=(P.subs||[]).filter(s=>s.endpoint!==sub.endpoint).concat(sub);P.tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Nicosia';
+    S.day=+val('n-day')||1;S.updated=Date.now();persist();
+    await ghWrite('push.json',P,cur&&cur.sha,'Notification settings');await sync();say('On. Reminder on day '+S.day+' of each month.');
+  }catch(e){say(e.message)}
+}
+
+/* ---------- start ---------- */
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(cfg().token)sync();
+startCloud();
+</script>
+</body>
+</html>

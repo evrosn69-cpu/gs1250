@@ -246,7 +246,7 @@ td.v{font:700 15px var(--disp);color:var(--gold2);white-space:nowrap;text-align:
 
 <script>
 'use strict';
-const VERSION=7, LS='gs1250.data', CF='gs1250.sync', PH='gs1250.photo', FILE='gs1250.json';
+const VERSION=9, LS='gs1250.data', CF='gs1250.sync', PH='gs1250.photo', FILE='gs1250.json';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -350,27 +350,57 @@ const TABS=[['home','Home'],['service','Service'],['tyres','Tyres'],['costs','Co
 
 /* ---------- hero illustration: stylised adventure bike, original drawing ---------- */
 function wheel(cx,cy,r){
-  let sp='';for(let i=0;i<20;i++){const a=i*Math.PI/10,b=a+(i%2?.42:-.42),ri=r*.2,ro=r*.72;
-    sp+=`<line x1="${(cx+Math.cos(a)*ri).toFixed(1)}" y1="${(cy+Math.sin(a)*ri).toFixed(1)}" x2="${(cx+Math.cos(b)*ro).toFixed(1)}" y2="${(cy+Math.sin(b)*ro).toFixed(1)}"/>`}
-  let tr='';for(let i=0;i<30;i++){const a=i*Math.PI/15;tr+=`<line x1="${(cx+Math.cos(a)*(r-3)).toFixed(1)}" y1="${(cy+Math.sin(a)*(r-3)).toFixed(1)}" x2="${(cx+Math.cos(a)*(r+2)).toFixed(1)}" y2="${(cy+Math.sin(a)*(r+2)).toFixed(1)}"/>`}
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#0c0d0f"/><circle cx="${cx}" cy="${cy}" r="${r-1}" fill="none" stroke="#1d1f23" stroke-width="15"/>
-  <g class="spin"><circle cx="${cx}" cy="${cy}" r="${r+3}" fill="none"/><g stroke="#23262b" stroke-width="5">${tr}</g>
-  <circle cx="${cx}" cy="${cy}" r="${r*.44}" fill="none" stroke="#6d727c" stroke-width="5" stroke-dasharray="3 5" opacity=".9"/>
-  <g stroke="url(#gd)" stroke-width="1.5">${sp}</g></g>
-  <circle cx="${cx}" cy="${cy}" r="${r*.745}" fill="none" stroke="url(#gd)" stroke-width="6.5"/>
-  <circle cx="${cx}" cy="${cy}" r="${r*.2}" fill="#2a2d33" stroke="url(#gd)" stroke-width="2.5"/>`;
+  const f=n=>n.toFixed(1),P=(rr,a)=>[cx+Math.cos(a)*rr,cy+Math.sin(a)*rr],R=r*.745,dr=R*.66,hub=r*.17,n=40,cr=.62;
+  let tr='';for(let i=0;i<48;i++){const a=i*Math.PI/24,[x1,y1]=P(r-.5,a),[x2,y2]=P(r-4.5,a+(i%2?.05:-.05));tr+=`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}"/>`}
+  let ho='';for(let i=0;i<36;i++){const[x,y]=P(dr*(i%2?1.06:.94),i*Math.PI/18);ho+=`<circle cx="${f(x)}" cy="${f(y)}" r="1.05"/>`}
+  let rv='';for(let i=0;i<10;i++){const[x,y]=P(dr*.8,i*Math.PI/5);rv+=`<circle cx="${f(x)}" cy="${f(y)}" r="1.4"/>`}
+  let sp='',np='';for(let i=0;i<n;i++){const sd=i%2,a=i*2*Math.PI/n,b=a+(sd?1:-1)*cr,[x1,y1]=P(hub*(sd?1:.82),a),[x2,y2]=P(R*.985,b);
+    sp+=`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${sd?'url(#wsv)':'#9aa1ab'}"/>`;np+=`<circle cx="${f(x2)}" cy="${f(y2)}" r=".95"/>`}
+  return `<g class="spin"><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#wty)"/>
+  <g stroke="#25282d" stroke-width="1.8" stroke-linecap="round">${tr}</g><circle cx="${cx}" cy="${cy}" r="${r*.83}" fill="none" stroke="#25282d" stroke-width=".6"/>
+  <circle cx="${cx}" cy="${cy}" r="${dr}" fill="none" stroke="url(#wdk)" stroke-width="${f(dr*.32)}"/><g fill="#15171a">${ho}</g>
+  <circle cx="${cx}" cy="${cy}" r="${f(dr*.8)}" fill="none" stroke="#1d2024" stroke-width="2.2"/><g fill="#b9bec6">${rv}</g>
+  <g stroke-width="1.1" stroke-linecap="round">${sp}</g>
+  <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="url(#gd)" stroke-width="7"/><circle cx="${cx}" cy="${cy}" r="${f(R-3.2)}" fill="none" stroke="#7d5c1a" stroke-width=".7" opacity=".8"/><circle cx="${cx}" cy="${cy}" r="${f(R+3.1)}" fill="none" stroke="#fff3cf" stroke-width=".5" opacity=".7"/>
+  <g fill="#e9edf2">${np}</g>
+  <circle cx="${cx}" cy="${cy}" r="${f(hub*1.08)}" fill="#16181c" stroke="#2c3036" stroke-width="1.4"/><circle cx="${cx}" cy="${cy}" r="${f(hub*.5)}" fill="#0f1113" stroke="url(#wsv)" stroke-width="1.6"/></g>`;
 }
+function boxer(th){const f=n=>n.toFixed(2),rc=7,L=24,G='url(#gd)';
+  const pr=[rc*Math.cos(th),rc*Math.sin(th)],pl=[-pr[0],-pr[1]],xR=pr[0]+Math.sqrt(L*L-pr[1]**2),xL=pl[0]-Math.sqrt(L*L-pl[1]**2);
+  const fire=Math.cos(th)>.93,side=Math.floor((th+Math.PI/2)/(2*Math.PI))%2;
+  let s=`<path d="M-17 -22 q0 -7 7 -7 h20 q7 0 7 7 v34 q0 13 -17 15 q-17 -2 -17 -15 z" fill="none" stroke="${G}" stroke-width="1"/>`;
+  for(const d of [1,-1]){const g=v=>v*d;
+    for(let i=0;i<5;i++){const x=20+i*6.2;s+=`<rect x="${f(d>0?x:-x-2.2)}" y="-20" width="2.2" height="40" rx="1" fill="none" stroke="${G}" stroke-width=".8"/>`}
+    s+=`<rect x="${d>0?15:-52}" y="-13" width="37" height="26" rx="2" fill="none" stroke="${G}" stroke-width="1"/>`;
+    s+=`<path d="M${g(50)} -21 h${g(10)} q${g(12)} 0 ${g(12)} 12 v18 q0 12 ${g(-12)} 12 h${g(-10)} z" fill="none" stroke="${G}" stroke-width="1"/>`;
+    s+=`<path d="M${g(56)} -15 h${g(5)} q${g(6)} 0 ${g(6)} 6 v18 q0 6 ${g(-6)} 6 h${g(-5)}" fill="none" stroke="${G}" stroke-width=".8"/>`;
+    s+=`<rect x="${d>0?72:-78}" y="-3" width="6" height="6" rx="2" fill="none" stroke="${G}" stroke-width="1"/>`;
+    s+=`<path d="M${g(58)} 21 q0 14 ${g(-12)} 22 l${g(-14)} 8" fill="none" stroke="${G}" stroke-width="1" stroke-linecap="round"/>`;
+    const x=d>0?xR:xL;
+    if(fire&&((d>0)===(side===0)))s+=`<circle cx="${d*49}" cy="0" r="9" fill="url(#cmb)"/>`;
+    s+=`<rect x="${f(d>0?x-11:x)}" y="-11" width="11" height="22" rx="2" fill="none" stroke="${G}" stroke-width="1"/><line x1="${f(d>0?x-11:x+11)}" y1="-7" x2="${f(d>0?x-11:x+11)}" y2="7" stroke="${G}" stroke-width=".8"/>`}
+  s+=`<line x1="${f(pr[0])}" y1="${f(pr[1])}" x2="${f(xR-5)}" y2="0" stroke="${G}" stroke-width="1.2" stroke-linecap="round"/><line x1="${f(pl[0])}" y1="${f(pl[1])}" x2="${f(xL+5)}" y2="0" stroke="${G}" stroke-width="1.2" stroke-linecap="round"/>`;
+  s+=`<circle r="10" fill="none" stroke="${G}" stroke-width="1"/><line x1="${f(pl[0])}" y1="${f(pl[1])}" x2="${f(pr[0])}" y2="${f(pr[1])}" stroke="${G}" stroke-width="1.4" stroke-linecap="round"/>`;
+  return s+`<circle cx="${f(pr[0])}" cy="${f(pr[1])}" r="2" fill="#fbe9b4"/><circle cx="${f(pl[0])}" cy="${f(pl[1])}" r="2" fill="#fbe9b4"/><circle r="2.4" fill="#0a0b0d" stroke="${G}" stroke-width=".8"/>`;
+}
+(function(){let last=0;const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tick=t=>{const e=document.getElementById('boxer');if(e&&t-last>33){last=t;e.innerHTML=boxer(still?0:t/1600*2*Math.PI)}requestAnimationFrame(tick)};requestAnimationFrame(tick)})();
 function heroSVG(){return `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 <defs>
  <linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe9b4"/><stop offset=".5" stop-color="#d9b25f"/><stop offset="1" stop-color="#9c7526"/></linearGradient>
  <radialGradient id="hz" cx=".72" cy=".55" r=".7"><stop offset="0" stop-color="#d9b25f" stop-opacity=".22"/><stop offset="1" stop-color="#d9b25f" stop-opacity="0"/></radialGradient>
+ <linearGradient id="wsv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2f4f7"/><stop offset=".5" stop-color="#a9afb8"/><stop offset="1" stop-color="#5d636c"/></linearGradient>
+ <radialGradient id="wty" r=".5"><stop offset=".74" stop-color="#16181b"/><stop offset=".86" stop-color="#202328"/><stop offset="1" stop-color="#0d0e10"/></radialGradient>
+ <radialGradient id="wdk" r=".5"><stop offset=".6" stop-color="#3a3e45"/><stop offset="1" stop-color="#9aa0a8"/></radialGradient>
+ <radialGradient id="cmb" r=".5"><stop offset="0" stop-color="#ffb347" stop-opacity=".95"/><stop offset=".5" stop-color="#ff7a1a" stop-opacity=".45"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient>
  <linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0b0d" stop-opacity="0"/><stop offset="1" stop-color="#0a0b0d"/></linearGradient>
  <linearGradient id="fx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a0b0d"/><stop offset=".55" stop-color="#0a0b0d" stop-opacity="0"/></linearGradient>
 </defs>
 <rect width="640" height="380" fill="url(#hz)" class="glow"/>
-<g transform="translate(455 205) scale(3.1)" style="--spd:14s">${wheel(0,0,58)}</g>
-<rect width="640" height="380" fill="url(#fx)"/><rect y="280" width="640" height="100" fill="url(#fl)"/>
-</svg><button class="btn sec sm" data-act="photo" style="position:absolute;left:16px;bottom:34px">Add a photo of your bike</button>`}
+<g transform="translate(492 198) scale(2.8)" style="--spd:14s">${wheel(0,0,58)}</g>
+<rect width="640" height="380" fill="url(#fx)"/>
+<g id="boxer" transform="translate(128 196) scale(1.55)">${boxer(0)}</g><rect y="280" width="640" height="100" fill="url(#fl)"/>
+</svg>`}
 
 /* ---------- render ---------- */
 function ring(pct,state,label){const c=2*Math.PI*31,p=Math.min(1,Math.max(0,pct));

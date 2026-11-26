@@ -246,7 +246,7 @@ td.v{font:700 15px var(--disp);color:var(--gold2);white-space:nowrap;text-align:
 
 <script>
 'use strict';
-const VERSION=10, LS='gs1250.data', CF='gs1250.sync', FILE='gs1250.json';let PH='gs1250.photo';
+const VERSION=11, LS='gs1250.data', CF='gs1250.sync', FILE='gs1250.json';let PH='gs1250.photo';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -1170,6 +1170,22 @@ document.addEventListener('touchstart',down,{passive:true});document.addEventLis
 const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('gslog',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
 const idbDo=(mode,fn)=>idb().then(db=>new Promise((ok,no)=>{const t=db.transaction('files',mode),q=fn(t.objectStore('files'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})).catch(()=>null);
 const idbGet=k=>idbDo('readonly',s=>s.get(k)),idbPut=(k,v)=>idbDo('readwrite',s=>s.put(v,k)),idbDel=k=>idbDo('readwrite',s=>s.delete(k));
+/* ---------- choosing a file: the input stays in the page until the phone answers (needed on iPhone) ---------- */
+function pick(accept,cb){$$('input.gl-pick').forEach(x=>x.remove());const i=document.createElement('input');i.type='file';i.accept=accept;i.className='gl-pick';i.style.cssText='position:fixed;left:-999px;top:0;width:1px;height:1px;opacity:0';
+  document.body.appendChild(i);i.addEventListener('change',()=>{const f=i.files&&i.files[0];if(f)cb(f);setTimeout(()=>i.remove(),500)});i.click()}
+async function savePhoto2(f){toast('Reading the photo…');
+  const draw=src=>{const w=Math.min(900,src.width||900),c=document.createElement('canvas');c.width=w;c.height=Math.round((src.height||600)*w/(src.width||900));const x=c.getContext('2d');x.drawImage(src,0,0,c.width,c.height);
+    const d=x.getImageData(0,0,c.width,c.height).data;let mn=255*3,mx=0;for(let i=0;i<d.length;i+=4*97){const v=d[i]+d[i+1]+d[i+2];if(v<mn)mn=v;if(v>mx)mx=v}return mx-mn>30?c:null};
+  let c=null;
+  try{if(window.createImageBitmap)c=draw(await createImageBitmap(f))}catch(e){}
+  if(!c){try{const url=URL.createObjectURL(f),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=url});if(im.decode)await im.decode().catch(()=>{});c=draw(im);URL.revokeObjectURL(url)}catch(e){}}
+  if(!c)return toast('This photo could not be read. Try a screenshot of it, or a JPEG.');
+  let q=.78,d=c.toDataURL('image/jpeg',q);while(d.length>240000&&q>.4){q-=.08;d=c.toDataURL('image/jpeg',q)}
+  let kept=false;try{localStorage.setItem(PH,d);kept=localStorage.getItem(PH)===d}catch(e){}
+  if(!kept)return toast('Η φωτογραφία δεν χώρεσε στη μνήμη της εφαρμογής σε αυτό το τηλέφωνο.');
+  if(cdb&&R.cur===0)cdb.doc('gs1250/photo').set({data:d}).catch(()=>{});
+  closeSheet();tab='home';render();$('#view').scrollTop=0;toast('Photo saved')}
+const _doAct=doAct;doAct=function(a){if(a==='photo')return pick('image/*',savePhoto2);if(a==='nophoto'){try{localStorage.removeItem(PH)}catch(e){}if(cdb&&R.cur===0)cdb.doc('gs1250/photo').delete().catch(()=>{});closeSheet();tab='home';render();return}return _doAct(a)};
 /* ---------- settings drop down from the top ---------- */
 document.head.insertAdjacentHTML('beforeend',`<style>.fromtop #sheet{top:0;bottom:auto;border-radius:0 0 26px 26px;border-top:0;border-bottom:1px solid var(--line);transform:translateY(-105%);max-height:88%}
 .fromtop.open #sheet{transform:none}.fromtop #sheet header{padding-top:calc(env(safe-area-inset-top) + 16px)}.fromtop #sheet header:before{display:none}.fromtop #sbody{padding-bottom:14px}
@@ -1206,6 +1222,8 @@ html.light .card,html.light .tile,html.light .ckcard{box-shadow:0 1px 2px rgba(6
 .dmsc td:last-child,.dmsc th:last-child{position:sticky;right:0;z-index:2;background:var(--panel2);min-width:70px;width:70px;padding-right:14px;text-align:right;box-shadow:-6px 0 8px -6px rgba(0,0,0,.45)}
 .dmsc td.tm .row{justify-content:flex-end!important}html.light .dmsc td:first-child,html.light .dmsc th:first-child{box-shadow:6px 0 8px -6px rgba(60,50,20,.25)}html.light .dmsc td:last-child,html.light .dmsc th:last-child{box-shadow:-6px 0 8px -6px rgba(60,50,20,.25)}html.light .sched i.sd-n{background:#bdb7a9}html.light .sched i.sd-o{box-shadow:inset 0 0 0 1.6px #a9a496}
 #msbar{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:8px 16px;scrollbar-width:none;position:sticky;top:calc(-1 * (env(safe-area-inset-top) + 14px));z-index:3;background:var(--bg);box-shadow:0 8px 10px -8px rgba(0,0,0,.5)}#msbar::-webkit-scrollbar{display:none}#msbar .chip{flex:none}
+#tabs{left:0;right:0;bottom:0;height:calc(60px + max(0px,env(safe-area-inset-bottom) - 12px));padding-bottom:max(0px,calc(env(safe-area-inset-bottom) - 12px));border-radius:22px 22px 0 0;border-width:1px 0 0 0}
+.fab{bottom:calc(76px + max(0px,env(safe-area-inset-bottom) - 12px))}#view{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .szopt{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 16px;border-top:1px solid var(--line);text-align:left;color:var(--text)}</style>`);
 $('#stitle').insertAdjacentHTML('beforebegin',`<button id="sback" aria-label="Πίσω" hidden>${I(P.back,20)}</button>`);
 const mq=window.matchMedia?matchMedia('(prefers-color-scheme: light)'):null;
@@ -1444,8 +1462,8 @@ function onTap(ev){
   if(c==='zoom'){DM.zoom=Math.max(50,Math.min(300,DM.zoom+ +a));$('#pdfin').style.width=DM.zoom+'%';$('#zv').textContent=DM.zoom+'%';return}
   if(c==='pdfsave'){if(pdfBlob)saveFile((S.bike.name||'GS-Log').replace(/[^\w\u0370-\u03ff]+/g,'-')+'-service-'+iso()+'.pdf',pdfBlob);return}
   if(c==='bksave'){persist();saveFile('gs-log-backup-'+iso()+'.json',new Blob([JSON.stringify(toFile(),null,1)],{type:'application/json'}));return}
-  if(c==='bkload'){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{let root=null;try{const d=JSON.parse(r.result);if(d&&d.entries)root=fromFile(d)}catch(e){}
-      if(!root)return toast('This file is not a GS Log backup');ask('Να μπουν τα δεδομένα του αρχείου στη θέση των τωρινών;','Φόρτωση',()=>{root.updated=Date.now();root.bikes.forEach(b=>b.updated=b.updated||root.updated);adopt(root);R.bikes[0].updated=root.updated;persist();queueSync();closeSheet();tab='home';render();toast('Backup loaded')})};r.readAsText(f)};i.click();return}
+  if(c==='bkload')return pick('.json,application/json',f=>{const r=new FileReader();r.onload=()=>{let root=null;try{const d=JSON.parse(r.result);if(d&&d.entries)root=fromFile(d)}catch(e){}
+      if(!root)return toast('This file is not a GS Log backup');ask('Να μπουν τα δεδομένα του αρχείου στη θέση των τωρινών;','Φόρτωση',()=>{root.updated=Date.now();root.bikes.forEach(b=>b.updated=b.updated||root.updated);adopt(root);R.bikes[0].updated=root.updated;persist();queueSync();closeSheet();tab='home';render();toast('Backup loaded')})};r.readAsText(f)});
   if(c==='ived')return fIvEdit(+a);
   if(c==='ivdel'){ITEMS.splice(+a,1);S.x.items=ITEMS.slice();touch();fIv();if(!$('#app').classList.contains('open'))return;re();return toast('Η εργασία σβήστηκε')}
   if(c==='ivsave'){const n=v('iv-n').trim();if(!n)return toast('Γράψε όνομα');const k=Math.round(num(v('iv-k'))||0),m=Math.round(num(v('iv-m'))||0);
@@ -1503,7 +1521,7 @@ function onTap(ev){
   if(c==='shnew')return fShort('');
   if(c==='shhere')return fShort(DM.page);
   if(c==='shsave'){const n=v('sh-n').trim(),p=Math.round(num(v('sh-p'))||0);if(!n||p<1||p>NP())return toast('Γράψε όνομα και σελίδα 1–'+NP());S.x.shorts.push([n,p]);S.x.shorts.sort((x,y)=>x[1]-y[1]);closeSheet();re();return toast('Η συντόμευση προστέθηκε')}
-  if(c==='pdfpick'){const i=document.createElement('input');i.type='file';i.accept='application/pdf,.pdf';i.onchange=()=>{if(i.files[0])loadPdf(i.files[0])};i.click();return}
+  if(c==='pdfpick')return pick('application/pdf,.pdf',loadPdf);
   if(c==='pz'){DM.pz=Math.max(.5,Math.min(3,DM.pz+ +a));return drawPage()}
   if(c==='pggo'){BACK=['data-dm','pg:0'];return sheet('Πήγαινε σε σελίδα',`<label>Σελίδα (1–${NP()})<input id="go-p" inputmode="numeric" value="${DM.page}"></label><button class="btn pri wide" data-dm="pggo2">Άνοιγμα</button>`)}
   if(c==='pggo2')return fPage(Math.round(num(v('go-p'))||1));

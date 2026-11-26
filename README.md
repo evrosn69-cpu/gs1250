@@ -4,6 +4,12 @@ Service log for a BMW R 1250 GS. An installable web app for GitHub Pages, like M
 
 
 
+## Version 11
+Upload `index.html` and `sw.js` only.
+
+- Bike photo: the photo picker is now attached to the page (more reliable on iPhone) and the app checks that the photo was really saved; if it did not fit, it says so.
+- The bottom menu sits at the very bottom of the screen, without the empty space under it.
+
 ## Version 10
 New files in this version: `pdf.min.js` and `pdf.worker.min.js` (PDF.js, open source, used to show your own manual). Upload them next to `index.html`.
 

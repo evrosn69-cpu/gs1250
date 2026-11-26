@@ -246,7 +246,7 @@ td.v{font:700 15px var(--disp);color:var(--gold2);white-space:nowrap;text-align:
 
 <script>
 'use strict';
-const VERSION=11, LS='gs1250.data', CF='gs1250.sync', FILE='gs1250.json';let PH='gs1250.photo';
+const VERSION=12, LS='gs1250.data', CF='gs1250.sync', FILE='gs1250.json';let PH='gs1250.photo';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -1070,7 +1070,7 @@ const P={chev:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',pen:'<
  sun:'<circle cx="12" cy="12" r="3.5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',snow:'<path d="M12 3v18M4.2 7.5l15.600 9M4.2 16.5l15.600-9"/>',hill:'<path d="m3 19 6-10 4 6 2.5-3.5L21 19z"/>',
  list:'<path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="m3.5 6.5 1.2 1.2L6.800 5.5M3.5 12l1.2 1.2L6.800 11M3.5 17.5l1.2 1.2L6.800 16.5"/>',steps:'<path d="M4 19h4v-4h4v-4h4V7h4"/>'};
 IC.gear=gear();
-const nf=v=>v.toFixed(1).replace('.',',');
+const nf=v=>LANG==='en'?v.toFixed(1):v.toFixed(1).replace('.',',');
 const row=(dm,ic,t,s)=>`<button class="ckcard" data-dm="${dm}"><span class="ic">${I(ic)}</span><span class="ct"><b>${t}</b><small>${s}</small></span><span class="mute">${I(P.chev,18)}</span></button>`;
 const pen=dm=>`<button class="x" data-dm="${dm}" aria-label="Αλλαγή" style="display:grid;place-items:center">${I(P.pen,16)}</button>`;
 const stepper=(key,v)=>`<div class="row" style="gap:8px;justify-content:space-between"><button class="x" data-dm="st:${key}:-1">−</button><b class="num" style="font:700 22px var(--disp);color:var(--gold2)"><span id="st-${key}">${nf(v)}</span></b><button class="x" data-dm="st:${key}:1">+</button></div>`;
@@ -1134,6 +1134,11 @@ const inSheet=t=>!!t.closest('#sheet');
 const SEASONS=[['sum',P.sun,'Καλοκαίρι'],['win',P.snow,'Χειμώνας'],['dirt',P.hill,'Χώμα']];
 const isGS=()=>S.x.tpl==='gs',looksGS=()=>/\bGS\b/i.test(S.bike.name)||/bmw/i.test(S.bike.name+' '+S.bike.trim);
 const adding=()=>DM.cur>=R.bikes.length;
+function slide(dir,fn){const v=$('#view'),app=$('#app');if(!v.animate||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))return fn();
+  const g=v.cloneNode(true),st=v.scrollTop,cs=getComputedStyle(v);g.removeAttribute('id');g.style.cssText='position:absolute;left:0;right:0;top:0;bottom:0;z-index:4;pointer-events:none;overflow:hidden;padding:'+cs.padding;
+  app.appendChild(g);g.scrollTop=st;fn();const o={duration:460,easing:'cubic-bezier(.22,.9,.3,1)'};
+  g.animate([{transform:'translateX(0) scale(1)',opacity:1},{transform:`translateX(${-dir*105}%) scale(.92)`,opacity:.15}],o).onfinish=()=>g.remove();
+  v.animate([{transform:`translateX(${dir*105}%) scale(.92)`,opacity:.15},{transform:'translateX(0) scale(1)',opacity:1}],o)}
 function switchBike(i){i=Math.max(0,Math.min(R.bikes.length,i));undo=null;tab='home';if(i<R.bikes.length){persist();useBike(i)}else DM.cur=i;render();$('#view').scrollTop=0}
 const dots=()=>`<div class="dots" style="position:absolute;left:0;right:0;bottom:30px;justify-content:center;align-items:center">${R.bikes.map((b,i)=>`<button data-dm="bike:${i}" class="${i===DM.cur?'on':''}" aria-label="Μηχανή ${i+1}"></button>`).join('')}<button data-dm="bike:${R.bikes.length}" aria-label="Νέα μηχανή" style="background:none;width:auto;height:auto;padding:4px;color:${adding()?'var(--gold)':'var(--mute)'};font:700 16px/8px var(--disp)">+</button></div>`;
 const arrows=()=>(DM.cur>0?`<button data-dm="bike:${DM.cur-1}" aria-label="Προηγούμενη" style="position:absolute;left:2px;top:38%;padding:14px 10px;color:var(--mute)">${I(P.back,22)}</button>`:'')+(DM.cur<R.bikes.length?`<button data-dm="bike:${DM.cur+1}" aria-label="Επόμενη" style="position:absolute;right:2px;top:38%;padding:14px 10px;color:var(--mute)">${I(P.chev,22)}</button>`:'');
@@ -1449,8 +1454,7 @@ function onTap(ev){
      <label style="margin-top:12px">Token<input id="c-token" type="password" autocomplete="off" value="${esc(c.token||'')}"></label>
      <button class="btn sec wide" style="margin-top:12px" data-save="sync">Αποθήκευση και συγχρονισμός τώρα</button><div class="small mute" id="c-msg" style="margin-top:8px">${syncMsg}</div></div>`)}
     if(a==='look')return tsheet('Εμφάνιση',`<div class="seg">${[['dark','Σκούρο'],['light','Ανοιχτό'],['auto','Αυτόματο']].map(x=>`<button class="${DM.theme===x[0]?'on':''}" data-dm="theme:${x[0]}">${x[1]}</button>`).join('')}</div><div class="small mute">Το «Αυτόματο» ακολουθεί τη ρύθμιση του τηλεφώνου: ανοιχτό τη μέρα, σκούρο το βράδυ, αν το έχεις έτσι.</div>`);
-    if(a==='lang')return tsheet('Γλώσσα και ειδοποιήσεις',`<div><div class="eyebrow" style="margin-bottom:8px">Γλώσσα</div><div class="seg"><button class="${LANG==='en'?'on':''}" data-lang="en">English</button><button class="${LANG==='el'?'on':''}" data-lang="el">Ελληνικά</button></div>
-      <div class="small mute" style="margin-top:8px">Οι νέες οθόνες της έκδοσης 10 είναι προς το παρόν μόνο στα ελληνικά.</div></div>
+    if(a==='lang')return tsheet('Γλώσσα και ειδοποιήσεις',`<div><div class="eyebrow" style="margin-bottom:8px">Γλώσσα</div><div class="seg"><button class="${LANG==='en'?'on':''}" data-lang="en">English</button><button class="${LANG==='el'?'on':''}" data-lang="el">Ελληνικά</button></div></div>
      <div><div class="eyebrow" style="margin-bottom:8px">Μηνιαία υπενθύμιση</div><div class="small mute" style="margin-bottom:10px">Μία ειδοποίηση τον μήνα για να γράψεις τα χιλιόμετρα, και όταν έρθει η ώρα για λάδια. Θέλει GitHub sync και την εφαρμογή στην αρχική οθόνη.</div>
      <label>Μέρα του μήνα<select id="n-day">${[1,5,10,15,20,25].map(d=>`<option ${S.day==d?'selected':''}>${d}</option>`).join('')}</select></label>
      <button class="btn sec wide" style="margin-top:12px" data-act="push">Ενεργοποίηση ειδοποιήσεων</button><div class="small mute" id="n-msg" style="margin-top:8px"></div></div>`)}
@@ -1535,6 +1539,72 @@ function onTap(ev){
 document.addEventListener('click',ev=>{const b=S,k=JSON.stringify([S.x,ITEMS.length]);onTap(ev);if(S===b&&JSON.stringify([S.x,ITEMS.length])!==k)touch()},true);
 render();if(cfg().token)sync();startCloud();
 })();
+
+/* ---------- English for the new screens (they are written in Greek; shown in English when LANG is 'en') ---------- */
+const GEN={
+"Αλλαγή":"Change","Όλα":"All","Φρένα":"Brakes","Αλλαγή λάστιχων":"Tyre change","Λάδια μηχανής":"Engine oil","Τελική μετάδοση":"Final drive","Μπουζί":"Spark plugs","Εξάτμιση":"Exhaust","Τιμόνι, μαρσπιέ":"Handlebar, footrests",
+"Όλο τον χρόνο":"All year","Καλοκαίρι":"Summer","Χειμώνας":"Winter","Χώμα":"Off-road","Μηχανή":"Bike","Νέα μηχανή":"New bike","Προηγούμενη":"Previous","Επόμενη":"Next","Πρόσθεσε μηχανή":"Add a bike","Ρυθμίσεις":"Settings",
+"Μάρκα":"Make","π.χ. Yamaha":"e.g. Yamaha","Μοντέλο":"Model","π.χ. Ténéré 700":"e.g. Ténéré 700","Χρονιά":"Year","Χιλιόμετρα τώρα":"Kilometres now","Έτοιμα στοιχεία":"Ready data","Κενό προφίλ":"Empty profile",
+"Με το «BMW R 1250 GS» μπαίνουν τα διαστήματα service, οι ροπές, τα υγρά και οι οδηγοί της GS. Με το «Κενό προφίλ» τα γράφεις εσύ.":"“BMW R 1250 GS” brings the GS service intervals, torques, fluids and guides. With “Empty profile” you enter them yourself.",
+"Προσθήκη μηχανής":"Add bike","Κάθε μηχανή έχει δικό της ιστορικό, λάστιχα, έξοδα και οδηγίες. Τη φωτογραφία τη βάζεις μετά, στο Προφίλ μηχανής.":"Each bike has its own history, tyres, costs and manual. Add the photo later, in Bike profile.",
+"Τα διαστήματα ξεκινούν από το πρόγραμμα της BMW για την R 1250 GS.":"The intervals start from BMW's schedule for the R 1250 GS.","Αλλάζουν στο γρανάζι → Διαστήματα service.":"Change them under the gear → Service intervals.",
+"Δεν έχεις εργασίες ακόμα.":"No service items yet.","Πρόσθεσε εργασίες service":"Add service items","Η φωτογραφία δεν χώρεσε στη μνήμη της εφαρμογής σε αυτό το τηλέφωνο.":"The photo did not fit in the app's storage on this phone.",
+"Πίσω":"Rear","Άκυρο":"Cancel","Να χαθούν οι αλλαγές που δεν αποθήκευσες;":"Discard the changes you have not saved?","Να χαθούν":"Discard","Προφίλ μηχανής":"Bike profile","στοιχεία, υγρά και προδιαγραφές, φωτογραφία":"details, fluids and specifications, photo",
+"Διαστήματα service":"Service intervals","Κάθε πόσα km και μήνες, για κάθε εργασία":"How many km and months, for each item","Αναφορά PDF":"PDF report","Ανοίγει εδώ · zoom, αποθήκευση, κοινοποίηση":"Opens here · zoom, save, share",
+"Αντίγραφο ασφαλείας":"Backup","ενεργό":"on","αρχείο στη συσκευή":"file on the device","Εμφάνιση":"Appearance","Σκούρο":"Dark","Ανοιχτό":"Light","Αυτόματο, όπως το τηλέφωνο":"Automatic, like the phone","Γλώσσα και ειδοποιήσεις":"Language and notifications",
+"υπενθύμιση κάθε μήνα":"reminder every month","Στοιχεία":"Details","Υγρά & τεχνικά":"Fluids & specs","Ροπές":"Torques","Όνομα":"Name","Περιγραφή":"Description","π.χ. Η καλύτερη":"e.g. The best one","Πινακίδα":"Number plate","Πρώτη άδεια":"First registration",
+"Αριθμός πλαισίου (VIN)":"Frame number (VIN)","Αγοράστηκε":"Bought","Τιμή (€)":"Price (€)","Χιλιόμετρα στην αγορά":"Kilometres at purchase","Αποθήκευση":"Save","Φωτογραφία":"Photo","Χωρίς φωτογραφία":"No photo",
+"Οι τρεις γραμμές και ο κινητήρας boxer φαίνονται μόνο αν το όνομα ή η περιγραφή γράφει BMW ή GS.":"The three stripes and the boxer engine show only when the name or description says BMW or GS.","Διαγραφή αυτής της μηχανής":"Delete this bike",
+"Έτοιμα στοιχεία για BMW R 1250 GS. Άλλαξε ή πρόσθεσε ό,τι θέλεις.":"Ready data for the BMW R 1250 GS. Change or add anything you like.","Κενό προφίλ: γράψε τα υγρά και τις προδιαγραφές αυτής της μηχανής.":"Empty profile: enter this bike's fluids and specifications.",
+"Καμία γραμμή ακόμα.":"No lines yet.","Προσθήκη γραμμής":"Add line","Επαναφορά στα στοιχεία της GS 1250":"Reset to the GS 1250 data","Νέα γραμμή":"New line","Αλλαγή γραμμής":"Edit line","Τι είναι":"What it is","π.χ. Λάδι πιρουνιού":"e.g. Fork oil","Τιμή":"Value","Διαγραφή γραμμής":"Delete line",
+"μήν.":"mo","Προσθήκη εργασίας":"Add item","Ό,τι έρθει πρώτο, χιλιόμετρα ή μήνες. Το πρόγραμμα συντήρησης στις Οδηγίες βγαίνει από αυτή τη λίστα.":"Whichever comes first, kilometres or months. The maintenance schedule in Manual is built from this list.",
+"Νέα εργασία":"New item","Αλλαγή εργασίας":"Edit item","π.χ. Υγρό ψυγείου":"e.g. Coolant","Κάθε πόσα km":"Every how many km","Κάθε πόσους μήνες":"Every how many months","Άφησε κενό ό,τι δεν ισχύει.":"Leave empty what does not apply.","Διαγραφή εργασίας":"Delete item",
+"Έγινε":"Done","Πλησιάζει":"Coming up","Εκπρόθεσμο":"Overdue","Δεν ήρθε ακόμα":"Not yet","Χωρίς καταγραφή":"No record","Χρόνος":"Time","Ό,τι έρθει πρώτο, km ή χρόνος. Χρυσή στήλη:":"Whichever comes first, km or time. Gold column:","σελίδες":"pages","Αποθήκευση ή κοινοποίηση":"Save or share",
+"Πιέσεις, κρύα":"Pressures, cold","Δρόμος":"Road","Με φορτίο":"Loaded","Μπροστά · bar":"Front · bar","Πίσω · bar":"Rear · bar","Προφίλ λάστιχων":"Tyre profiles","Νέο προφίλ":"New profile","Πάνω στη μηχανή":"On the bike","το σετ":"per set","Κανένα προφίλ ακόμα.":"No profiles yet.",
+"Εποχές":"Seasons","Για προχωρημένους":"Advanced","Τώρα":"Now","Διάλεξε λάστιχο και πιέσεις":"Choose tyre and pressures","της μηχανής":"this bike","Άλλη διάσταση…":"Another size…","Πλάτος":"Width","Προφίλ":"Profile","Ζάντα":"Rim","Πίσω στη λίστα":"Back to the list","Έτοιμο":"Done",
+"Μπροστά":"Front","Διάλεξε διάσταση":"Choose a size","Τελικά χιλιόμετρα":"Final kilometres","Νέα λάστιχα":"New tyres","Δεν υπάρχει παλιό λάστιχο":"There is no old tyre","Λάστιχο":"Tyre","Βγαίνει":"Coming off","km έκανε":"km done","Ημερομηνία":"Date",
+"Τα χιλιόμετρα της μηχανής τη μέρα που βγαίνουν τα παλιά λάστιχα.":"The bike's kilometres on the day the old tyres come off.","Μόνο μπροστά":"Front only","Μόνο πίσω":"Rear only","Και τα δύο":"Both","Τα παλιά λάστιχα":"The old tyres","Συνέχεια: Νέα λάστιχα":"Continue: New tyres",
+"π.χ. Metzeler":"e.g. Metzeler","π.χ. Tourance Next 2":"e.g. Tourance Next 2","Ή γρήγορα από προφίλ":"Or quickly from a profile","Κόστος με τοποθέτηση (€)":"Cost with fitting (€)","και τα δύο":"both","Όνομα προφίλ":"Profile name","π.χ. Metzeler Tourance Next 2":"e.g. Metzeler Tourance Next 2",
+"Εποχή":"Season","Πιέσεις που προτιμώ, κρύα":"Pressures I prefer, cold","Συνηθισμένο κόστος σετ με τοποθέτηση (€)":"Usual cost of a set with fitting (€)","Διαγραφή προφίλ":"Delete profile","Ποιο λάστιχο προτιμώ":"Which tyre I prefer","Κανένα":"None",
+"Οι πιέσεις έρχονται από το προφίλ του λάστιχου. Όταν αλλάζει η εποχή, η εφαρμογή σου θυμίζει ποιο λάστιχο και ποιες πιέσεις προτιμάς.":"The pressures come from the tyre profile. When the season changes, the app reminds you which tyre and pressures you prefer.",
+"Γράψε δική σου γραμμή":"Write your own line","Γράψε δική σου εργασία":"Write your own job","Προσθήκη":"Add","Οι δικές σου ετικέτες (διακεκομμένες) μένουν για την επόμενη φορά και γράφονται στο ιστορικό.":"Your own labels (dashed) stay for next time and are written in the history.",
+"Ροπές για τη δουλειά":"Torques for the job","Πρόγραμμα":"Schedule","Λίστες":"Checklists","Οδηγοί":"Guides","Manual μου":"My manual","Βίντεο":"Videos","Ασφάλειες":"Fuses","Εργαλεία":"Tools","Τι δουλειά κάνεις;":"Which job are you doing?","Όλες":"All","Δουλειές":"Jobs","ροπές":"torques",
+"Δική μου":"Mine","Καμία ροπή εδώ ακόμα.":"No torques here yet.","Προσθήκη ροπής":"Add torque","Άλλαξε το όνομα, σβήσε ή πρόσθεσε δική σου δουλειά.":"Rename, delete or add your own job.","Νέα δουλειά, π.χ. Αλυσίδα":"New job, e.g. Chain","Ποιες ενότητες φαίνονται":"Which sections show",
+"Ενότητες":"Sections","Λίστες ελέγχου":"Checklists","λίστες":"checklists","Οδηγοί βήμα-βήμα":"Step-by-step guides","οδηγοί":"guides","Ροπές σύσφιξης":"Tightening torques","ανά δουλειά":"by job","Το manual μου":"My manual","ανέβασε το PDF σου":"upload your PDF","συντομεύσεις":"shortcuts","δικά σου":"your own",
+"Ασφάλειες, εργαλεία":"Fuses, tools","Τα υγρά και οι προδιαγραφές είναι στο Προφίλ μηχανής (γρανάζι). Η αναζήτηση ψάχνει σε όλα.":"Fluids and specifications are in Bike profile (gear). Search looks through everything.",
+"Οι ίδιες ροπές θα βγαίνουν και μέσα στην καταχώρηση, ανάλογα με τη δουλειά που διαλέγεις.":"The same torques also show inside a new entry, depending on the job you choose.","σελίδες · μένει σε αυτό το τηλέφωνο":"pages · stays on this phone","Δεν έχεις ανεβάσει manual":"No manual uploaded",
+"Διάλεξε το PDF της μηχανής σου από τα Αρχεία":"Choose your bike's PDF from Files","Ανέβασμα":"Upload","Συντομεύσεις":"Shortcuts","Νέα":"New","Καμία συντόμευση ακόμα. Άνοιξε το manual σε μια σελίδα και πάτα «Συντόμευση εδώ».":"No shortcuts yet. Open the manual on a page and tap “Shortcut here”.",
+"σελ.":"p.","Άνοιγμα από την πρώτη σελίδα":"Open from the first page","Προσθήκη βίντεο":"Add video","Βάλε σύνδεσμο YouTube, το όνομα που θέλεις και για ποιο service είναι. Το βίντεο παίζει εδώ μέσα.":"Add a YouTube link, the name you want and which service it is for. The video plays here.",
+"Νέα ροπή":"New torque","Αλλαγή ροπής":"Edit torque","π.χ. Βίδα δαγκάνας M10":"e.g. Caliper bolt M10","Ροπή":"Torque","π.χ. 38 Nm":"e.g. 38 Nm","Βγαίνει στις δουλειές":"Shows in jobs","Δεν έχεις δουλειές ακόμα.":"No jobs yet.","Πηγή":"Source","Άλλη πηγή":"Other source",
+"Η αρχική τιμή":"The original value","μένει αποθηκευμένη. Με την «Επαναφορά» γυρίζει πίσω.":"stays saved. “Reset” brings it back.","Επαναφορά αρχικής τιμής":"Reset to the original value","Διαγραφή ροπής":"Delete torque","Σελίδα":"Page","Σχηματική σελίδα":"Sample page",
+"Ανέβασε το PDF σου για να δεις εδώ τη σελίδα":"Upload your PDF to see the page here","Συντόμευση εδώ":"Shortcut here","Πήγαινε σε σελίδα":"Go to page","Διαβάζω το PDF…":"Reading the PDF…","Το manual φορτώθηκε:":"Manual loaded:","Το PDF δεν διαβάστηκε":"The PDF could not be read",
+"Νέα συντόμευση":"New shortcut","π.χ. Ρύθμιση ανάρτησης":"e.g. Suspension setting","Νέο βίντεο":"New video","Σύνδεσμος YouTube":"YouTube link","Όνομα που θέλω":"Name I want","π.χ. Αλλαγή τακακιών μπροστά":"e.g. Front brake pad change","Για ποιο service":"Which service","π.χ. Φρένα":"e.g. Brakes",
+"Γράψε μάρκα ή μοντέλο":"Enter a make or model","Η μηχανή προστέθηκε":"Bike added","Να σβηστεί η":"Delete","με όλο το ιστορικό της;":"with all its history?","Διαγραφή":"Delete","Η μηχανή σβήστηκε":"Bike deleted","Στη συσκευή":"On the device","Αποθήκευση στη συσκευή":"Save to the device","Φόρτωση από τη συσκευή":"Load from the device",
+"Ένα αρχείο με όλες τις μηχανές, το ιστορικό, τα λάστιχα και τις ρυθμίσεις. Το manual (PDF) και οι φωτογραφίες δεν μπαίνουν μέσα.":"One file with all bikes, history, tyres and settings. The manual (PDF) and photos are not included.",
+"Τα δεδομένα σώζονται με αυτή τη σελίδα στον λογαριασμό σου στο Claude.":"The data is saved with this page in your Claude account.","Σώζει τα δεδομένα στο private repository σου, για να φαίνονται σε κάθε τηλέφωνο.":"Saves the data to your private repository, so it shows on every phone.",
+"Αποθήκευση και συγχρονισμός τώρα":"Save and sync now","Αυτόματο":"Automatic","Το «Αυτόματο» ακολουθεί τη ρύθμιση του τηλεφώνου: ανοιχτό τη μέρα, σκούρο το βράδυ, αν το έχεις έτσι.":"“Automatic” follows the phone's setting: light by day, dark at night, if you have it set that way.",
+"Γλώσσα":"Language","Μηνιαία υπενθύμιση":"Monthly reminder","Μία ειδοποίηση τον μήνα για να γράψεις τα χιλιόμετρα, και όταν έρθει η ώρα για λάδια. Θέλει GitHub sync και την εφαρμογή στην αρχική οθόνη.":"One notification a month to enter the kilometres, and when the oil service is due. Needs GitHub sync and the app on the home screen.",
+"Μέρα του μήνα":"Day of the month","Ενεργοποίηση ειδοποιήσεων":"Turn on notifications","Γράψε τι είναι":"Enter what it is","Τα στοιχεία της GS 1250 γύρισαν πίσω":"The GS 1250 data is back","Να μπουν τα δεδομένα του αρχείου στη θέση των τωρινών;":"Replace the current data with the data in the file?",
+"Φόρτωση":"Load","Η εργασία σβήστηκε":"Item deleted","Γράψε όνομα":"Enter a name","Αποθηκεύτηκε":"Saved","Το προφίλ αποθηκεύτηκε":"Profile saved","Γράψε τα τελικά χιλιόμετρα":"Enter the final kilometres","Τα χιλιόμετρα είναι λιγότερα από όταν μπήκαν τα παλιά":"The kilometres are lower than when the old tyres were fitted",
+"Ενότητες στις Οδηγίες":"Sections in Manual","Διάλεξε ποιες φαίνονται στο μενού. Ό,τι κρύψεις δεν σβήνεται, και η αναζήτηση το βρίσκει ακόμα.":"Choose which ones show in the menu. Hidden sections are not deleted, and search still finds them.","Το «Πρόγραμμα» φαίνεται πάντα.":"“Schedule” always shows.",
+"Καμία ροπή σε αυτή τη δουλειά.":"No torques in this job.","Γράψε όνομα δουλειάς":"Enter a job name","Γράψε περιγραφή και ροπή":"Enter a description and a torque","Η ροπή αποθηκεύτηκε":"Torque saved","Γύρισε στην αρχική τιμή":"Back to the original value","Η ροπή σβήστηκε":"Torque deleted",
+"Γράψε όνομα και σελίδα":"Enter a name and a page","Η συντόμευση προστέθηκε":"Shortcut added","Άνοιγμα":"Open","Άνοιγμα στο YouTube":"Open in YouTube","Διαγραφή βίντεο":"Delete video","Γενικά":"General","Βάλε σύνδεσμο YouTube":"Add a YouTube link","Το βίντεο προστέθηκε":"Video added",
+"Ελληνικά":"Ελληνικά"};
+const GRK=/[Ͱ-Ͽἀ-῿]/,GB='\\u0370-\\u03ff\\u1f00-\\u1fff';
+const GKEYS=Object.keys(GEN).filter(k=>GEN[k]!==k).sort((a,b)=>b.length-a.length).map(k=>[k,new RegExp('(?<!['+GB+'])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?!['+GB+'])','g')]);
+function toEN(s){if(LANG!=='en'||s==null)return s;s=String(s);if(!GRK.test(s))return s;const t=s.trim();if(GEN[t]!=null)return s.replace(t,GEN[t]);
+  for(const [k,re] of GKEYS){if(s.includes(k)){s=s.replace(re,GEN[k]);if(!GRK.test(s))break}}return s}
+function enDOM(root){if(LANG!=='en'||!root)return;let U;const mine=v=>{U=U||userSet();return U.has(v.trim())};
+  if(root.nodeType===3){if(GRK.test(root.nodeValue)&&!mine(root.nodeValue)){const r=toEN(root.nodeValue);if(r!==root.nodeValue)root.nodeValue=r}return}
+  if(root.nodeType!==1)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;const todo=[];
+  while(n=w.nextNode()){const p=n.parentNode&&n.parentNode.nodeName;if(p==='SCRIPT'||p==='STYLE'||p==='TEXTAREA')continue;if(GRK.test(n.nodeValue)&&!mine(n.nodeValue))todo.push(n)}
+  todo.forEach(n=>{const r=toEN(n.nodeValue);if(r!==n.nodeValue)n.nodeValue=r});
+  const at=e=>['placeholder','aria-label','title'].forEach(a=>{const v=e.getAttribute&&e.getAttribute(a);if(v&&GRK.test(v)){const r=toEN(v);if(r!==v)e.setAttribute(a,r)}});
+  at(root);root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(at)}
+new MutationObserver(ms=>{if(LANG!=='en')return;ms.forEach(m=>{if(m.type==='characterData')enDOM(m.target);else if(m.type==='attributes')enDOM(m.target);else m.addedNodes.forEach(enDOM)})})
+  .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title']});
+enDOM(document.body);
+{const sb=document.getElementById('sback');if(sb){const f=()=>sb.setAttribute('aria-label',LANG==='en'?'Back':'Πίσω');f();document.addEventListener('click',()=>setTimeout(f,0))}}
 
 </script>
 </body>

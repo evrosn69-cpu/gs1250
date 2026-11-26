@@ -246,7 +246,7 @@ td.v{font:700 15px var(--disp);color:var(--gold2);white-space:nowrap;text-align:
 
 <script>
 'use strict';
-const VERSION=12, LS='gs1250.data', CF='gs1250.sync', FILE='gs1250.json';let PH='gs1250.photo';
+const VERSION=13, LS='gs1250.data', CF='gs1250.sync', FILE='gs1250.json';let PH='gs1250.photo';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -1150,14 +1150,14 @@ render=function(){
   R.bikes[R.cur]=S;ensureX(S);ITEMS.splice(0,ITEMS.length,...S.x.items);
   _render();
   if(tab==='home'){
-    if(adding()){$('#view').innerHTML=`<div class="top"><div><div class="eyebrow">Νέα μηχανή</div><h1 style="margin-top:4px">Πρόσθεσε μηχανή</h1></div><button class="iconbtn" data-act="settings" aria-label="Ρυθμίσεις"><svg viewBox="0 0 24 24">${IC.gear}</svg></button></div>
-      <div class="hero" style="height:96px">${dots()}${arrows()}</div>
+    if(adding()){$('#view').innerHTML=`<div class="top"><div><div class="eyebrow">Νέα μηχανή</div><h1 style="margin-top:4px">Πρόσθεσε μηχανή</h1></div><button class="iconbtn" data-dm="bike:${R.cur}" aria-label="Άκυρο" style="width:46px;height:46px;border-color:var(--gold)"><svg viewBox="0 0 24 24" style="stroke:var(--gold)"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="hero" style="height:96px">${dots()}<button class="btn sec" data-dm="bike:${R.bikes.length-1}" style="position:absolute;left:16px;top:4px;height:46px;padding:0 16px 0 10px;font-size:15px;max-width:70%">${I(P.back,18)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(R.bikes[R.bikes.length-1].bike.name||'')}</span></button></div>
       <div class="stack in" style="margin-top:-30px;position:relative"><div class="card stack">
        <div class="g2"><label>Μάρκα<input id="nb-brand" placeholder="π.χ. Yamaha"></label><label>Μοντέλο<input id="nb-model" placeholder="π.χ. Ténéré 700"></label></div>
        <div class="g2"><label>Χρονιά<input id="nb-year" inputmode="numeric" placeholder="2022"></label><label>Χιλιόμετρα τώρα<input id="nb-km" inputmode="numeric" placeholder="12300"></label></div>
        <div><div class="eyebrow" style="margin-bottom:8px">Έτοιμα στοιχεία</div><div class="seg" id="nb-tpl"><button data-dm="tpl">BMW R 1250 GS</button><button class="on" data-dm="tpl">Κενό προφίλ</button></div>
        <div class="small mute" style="margin-top:8px">Με το «BMW R 1250 GS» μπαίνουν τα διαστήματα service, οι ροπές, τα υγρά και οι οδηγοί της GS. Με το «Κενό προφίλ» τα γράφεις εσύ.</div></div>
-       <button class="btn pri wide" data-dm="bikeadd">Προσθήκη μηχανής</button></div>
+       <button class="btn pri wide" data-dm="bikeadd">Προσθήκη μηχανής</button><button class="btn sec wide" data-dm="bike:${R.cur}">Άκυρο</button></div>
        <div class="small mute" style="text-align:center">Κάθε μηχανή έχει δικό της ιστορικό, λάστιχα, έξοδα και οδηγίες. Τη φωτογραφία τη βάζεις μετά, στο Προφίλ μηχανής.</div></div>`}
     else{const h=$('.hero');if(!looksGS()){const s=$('.stripe');if(s)s.remove();const b=$('#boxer');if(b)b.remove()}
       h.insertAdjacentHTML('beforeend',dots()+arrows());h.style.touchAction='pan-y'}
@@ -1605,6 +1605,12 @@ new MutationObserver(ms=>{if(LANG!=='en')return;ms.forEach(m=>{if(m.type==='char
   .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title']});
 enDOM(document.body);
 {const sb=document.getElementById('sback');if(sb){const f=()=>sb.setAttribute('aria-label',LANG==='en'?'Back':'Πίσω');f();document.addEventListener('click',()=>setTimeout(f,0))}}
+
+/* iPhone home-screen app: the page can come out shorter than the screen (a strip stays empty under the bottom menu). Stretch #app to the real screen height. */
+(function(){const st=()=>{try{const sa=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,ios=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const a=document.getElementById('app');if(!a)return;const port=innerHeight>innerWidth,gap=screen.height-innerHeight;
+  a.style.bottom=(sa&&ios&&port&&gap>20&&gap<130)?(-gap)+'px':''}catch(e){}};
+  st();addEventListener('resize',st);addEventListener('orientationchange',()=>setTimeout(st,300));setTimeout(st,600)})();
 
 </script>
 </body>

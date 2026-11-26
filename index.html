@@ -246,7 +246,7 @@ td.v{font:700 15px var(--disp);color:var(--gold2);white-space:nowrap;text-align:
 
 <script>
 'use strict';
-const VERSION=13, LS='gs1250.data', CF='gs1250.sync', FILE='gs1250.json';let PH='gs1250.photo';
+const VERSION=14, LS='gs1250.data', CF='gs1250.sync', FILE='gs1250.json';let PH='gs1250.photo';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -1139,7 +1139,7 @@ function slide(dir,fn){const v=$('#view'),app=$('#app');if(!v.animate||(window.m
   app.appendChild(g);g.scrollTop=st;fn();const o={duration:460,easing:'cubic-bezier(.22,.9,.3,1)'};
   g.animate([{transform:'translateX(0) scale(1)',opacity:1},{transform:`translateX(${-dir*105}%) scale(.92)`,opacity:.15}],o).onfinish=()=>g.remove();
   v.animate([{transform:`translateX(${dir*105}%) scale(.92)`,opacity:.15},{transform:'translateX(0) scale(1)',opacity:1}],o)}
-function switchBike(i){i=Math.max(0,Math.min(R.bikes.length,i));undo=null;tab='home';if(i<R.bikes.length){persist();useBike(i)}else DM.cur=i;render();$('#view').scrollTop=0}
+function switchBike(i){i=Math.max(0,Math.min(R.bikes.length,i));if(i===DM.cur&&tab==='home')return;const d=i>DM.cur?1:-1;slide(d,()=>{undo=null;tab='home';if(i<R.bikes.length){persist();useBike(i)}else DM.cur=i;render();$('#view').scrollTop=0})}
 const dots=()=>`<div class="dots" style="position:absolute;left:0;right:0;bottom:30px;justify-content:center;align-items:center">${R.bikes.map((b,i)=>`<button data-dm="bike:${i}" class="${i===DM.cur?'on':''}" aria-label="Μηχανή ${i+1}"></button>`).join('')}<button data-dm="bike:${R.bikes.length}" aria-label="Νέα μηχανή" style="background:none;width:auto;height:auto;padding:4px;color:${adding()?'var(--gold)':'var(--mute)'};font:700 16px/8px var(--disp)">+</button></div>`;
 const arrows=()=>(DM.cur>0?`<button data-dm="bike:${DM.cur-1}" aria-label="Προηγούμενη" style="position:absolute;left:2px;top:38%;padding:14px 10px;color:var(--mute)">${I(P.back,22)}</button>`:'')+(DM.cur<R.bikes.length?`<button data-dm="bike:${DM.cur+1}" aria-label="Επόμενη" style="position:absolute;right:2px;top:38%;padding:14px 10px;color:var(--mute)">${I(P.chev,22)}</button>`:'');
 
@@ -1159,7 +1159,7 @@ render=function(){
        <div class="small mute" style="margin-top:8px">Με το «BMW R 1250 GS» μπαίνουν τα διαστήματα service, οι ροπές, τα υγρά και οι οδηγοί της GS. Με το «Κενό προφίλ» τα γράφεις εσύ.</div></div>
        <button class="btn pri wide" data-dm="bikeadd">Προσθήκη μηχανής</button><button class="btn sec wide" data-dm="bike:${R.cur}">Άκυρο</button></div>
        <div class="small mute" style="text-align:center">Κάθε μηχανή έχει δικό της ιστορικό, λάστιχα, έξοδα και οδηγίες. Τη φωτογραφία τη βάζεις μετά, στο Προφίλ μηχανής.</div></div>`}
-    else{const h=$('.hero');if(!looksGS()){const s=$('.stripe');if(s)s.remove();const b=$('#boxer');if(b)b.remove()}
+    else{const h=$('.hero');if(!looksGS()){const s=$('.stripe');if(s)s.remove();}
       h.insertAdjacentHTML('beforeend',dots()+arrows());h.style.touchAction='pan-y'}
   }
   if(tab==='service'&&sub.service==='status'){const n=$$('#view .stack>.small.mute').pop();if(n)n.innerHTML=(isGS()?'Τα διαστήματα ξεκινούν από το πρόγραμμα της BMW για την R 1250 GS. ':'')+'Αλλάζουν στο γρανάζι → Διαστήματα service.';if(!ITEMS.length){const c=$('#view .stack>.card');if(c)c.outerHTML=`<div class="empty">Δεν έχεις εργασίες ακόμα.</div><button class="btn sec wide" data-dm="set:iv">${I(P.plus,18)}Πρόσθεσε εργασίες service</button>`}}
@@ -1537,6 +1537,214 @@ function onTap(ev){
   if(c==='vidsave'){const u=v('v-u').trim(),n=v('v-n').trim(),s=v('v-s').trim()||'Γενικά';if(!/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(u)||!ytId(u))return toast('Βάλε σύνδεσμο YouTube');if(!n)return toast('Γράψε όνομα');S.x.videos.unshift({n,s,u});DM.vf='Όλα';closeSheet();re();return toast('Το βίντεο προστέθηκε')}
 }
 document.addEventListener('click',ev=>{const b=S,k=JSON.stringify([S.x,ITEMS.length]);onTap(ev);if(S===b&&JSON.stringify([S.x,ITEMS.length])!==k)touch()},true);
+
+/* ================= v14: engine and wheel per bike, brand badge and logo, swipes, Android back ================= */
+const _boxer=boxer,BASEWHEEL=wheel(0,0,58);
+const {ENG,WHL,COL,DEFS_EXTRA}=(function(){
+/* ---------- extra engines, same gold-line style as boxer() ---------- */
+const TAU=Math.PI*2,F=n=>n.toFixed(2),G='url(#gd)';
+const fires=(th,o)=>{const c=((th-o)%(2*TAU)+2*TAU)%(2*TAU);return c<.42};
+// one cylinder, axis pointing up from the crank centre (0,0); a = crank angle from the axis
+function cyl(a,fire,o={}){const rc=6,L=20,sa=Math.sin(a),s=rc*Math.cos(a)+Math.sqrt(L*L-(rc*sa)**2),w=o.w||8.5;let g='';
+  if(o.fins)for(let y=-32;y<=-12;y+=4)g+=`<line x1="${-w-5.5}" y1="${y}" x2="${w+5.5}" y2="${y}" stroke="${G}" stroke-width=".7" opacity=".75"/>`;
+  g+=`<path d="M${-w} -10 V-34 M${w} -10 V-34" stroke="${G}" stroke-width="1" fill="none"/>`;
+  if(o.head!==false){g+=`<rect x="${-w-3}" y="-45" width="${2*w+6}" height="11" rx="2" fill="#0a0b0d" stroke="${G}" stroke-width="1"/><path d="M${-w-1} -45 v-4 q0 -3 3 -3 h${2*w-4} q3 0 3 3 v4" fill="none" stroke="${G}" stroke-width=".9"/><line x1="0" y1="-52" x2="0" y2="-57" stroke="${G}" stroke-width="1.4" stroke-linecap="round"/>`;
+    if(o.fins)for(let y=-43;y<=-37;y+=3)g+=`<line x1="${-w-7}" y1="${y}" x2="${w+7}" y2="${y}" stroke="${G}" stroke-width=".6" opacity=".6"/>`}
+  if(fire)g+=`<circle cx="0" cy="-33" r="${w}" fill="url(#cmb)"/>`;
+  g+=`<rect x="${-w+1.3}" y="${F(-s-5)}" width="${2*w-2.6}" height="9" rx="1.5" fill="#0a0b0d" stroke="${G}" stroke-width="1"/><line x1="${-w+1.3}" y1="${F(-s-2.6)}" x2="${w-1.3}" y2="${F(-s-2.6)}" stroke="${G}" stroke-width=".6"/>`;
+  g+=`<line x1="${F(rc*sa)}" y1="${F(-rc*Math.cos(a))}" x2="0" y2="${F(-s)}" stroke="${G}" stroke-width="1.3" stroke-linecap="round"/>`;
+  return g+`<circle cx="0" cy="${F(-s)}" r="1.3" fill="#fbe9b4"/><circle cx="${F(rc*sa)}" cy="${F(-rc*Math.cos(a))}" r="1.8" fill="#fbe9b4"/>`}
+function inline(th,ph,order,o){const n=ph.length,sp=o.sp||22,x0=-(n-1)*sp/2,w=o.w||8.5;let g='';
+  const xs=ph.map((_,i)=>x0+i*sp),L=xs[0]-w-4,Rr=xs[n-1]+w+4;
+  g+=`<path d="M${L} -10 H${Rr} V12 q0 6 -6 6 H${L+6} q-6 0 -6 -6 Z" fill="none" stroke="${G}" stroke-width="1"/>`;
+  g+=`<path d="M${L+10} 18 v10 q0 4 4 4 H${Rr-14} q4 0 4 -4 v-10" fill="none" stroke="${G}" stroke-width=".9"/>`;
+  g+=`<line x1="${L+2}" y1="0" x2="${Rr-2}" y2="0" stroke="${G}" stroke-width="1"/>`;
+  xs.forEach((x,i)=>{g+=`<g data-c transform="translate(${x} 0)"><circle r="8" fill="none" stroke="${G}" stroke-width=".8"/>${cyl(th-ph[i],fires(th,order[i]),{head:false,w,fins:o.fins})}</g>`});
+  g+=`<rect x="${L}" y="-46" width="${Rr-L}" height="12" rx="2" fill="#0a0b0d" stroke="${G}" stroke-width="1"/><path d="M${L+2} -46 v-5 q0 -3 3 -3 H${Rr-5} q3 0 3 3 v5" fill="none" stroke="${G}" stroke-width=".9"/>`;
+  xs.forEach(x=>{g+=`<line x1="${x}" y1="-54" x2="${x}" y2="-58" stroke="${G}" stroke-width="1.4" stroke-linecap="round"/>`;
+    if(o.stacks)g+=`<path d="M${x-5} -60 l-1.5 -8 h13 l-1.5 8" fill="none" stroke="${G}" stroke-width=".8"/>`});
+  return g}
+const ENG={
+  boxer:{n:'Boxer',d:'BMW GS, RT, R nineT',f:th=>_boxer(th),t:'translate(128 196) scale(1.55)',m:'translate(0 4) scale(.62)'},
+  i4:{n:'Τετρακύλινδρος',d:'S 1000 RR, CBR, GSX-R',f:th=>inline(th,[0,Math.PI,Math.PI,0],[0,Math.PI,3*Math.PI,2*Math.PI],{stacks:1}),t:'translate(128 214) scale(2.1)',m:'translate(0 12) scale(.95)'},
+  i4x:{n:'Τετρακύλινδρος crossplane',d:'Yamaha R1, MT-10',f:th=>inline(th,[0,Math.PI/2,3*Math.PI/2,Math.PI],[0,2.5*Math.PI,1.5*Math.PI,3*Math.PI],{stacks:1}),t:'translate(128 214) scale(2.1)',m:'translate(0 12) scale(.95)'},
+  i3:{n:'Τρικύλινδρος',d:'Triumph Tiger, MT-09',f:th=>inline(th,[0,4*Math.PI/3,2*Math.PI/3],[0,4*Math.PI/3,8*Math.PI/3],{sp:24}),t:'translate(128 214) scale(2.25)',m:'translate(0 12) scale(1)'},
+  p2:{n:'Δικύλινδρος σε σειρά',d:'Ténéré 700, Africa Twin, F 900',f:th=>inline(th,[0,3*Math.PI/2],[0,3*Math.PI/2],{sp:26,w:10}),t:'translate(128 214) scale(2.3)',m:'translate(0 12) scale(1.02)'},
+  v2:{n:'V2 90°',d:'Ducati Monster, Multistrada V2, KTM 1290',f:th=>{const P=Math.PI/4;let g=`<circle r="17" fill="none" stroke="${G}" stroke-width="1"/><path d="M-12 12 q-6 16 6 22 h22 q12 -6 6 -22" fill="none" stroke="${G}" stroke-width=".9"/><circle r="8" fill="none" stroke="${G}" stroke-width=".8"/>`;
+      for(const [phi,k] of [[-P,0],[P,1]])g+=`<g data-c transform="rotate(${phi*180/Math.PI})">${cyl(th-phi,fires(th,phi+k*TAU),{fins:1,w:9})}</g>`;return g},t:'translate(128 222) scale(2.05)',m:'translate(0 16) scale(.95)'},
+  v4:{n:'V4',d:'Multistrada V4, Panigale V4, RSV4, VFR',f:th=>{const P=Math.PI/4,D=Math.PI/180,po=290*D;let g=`<circle r="17" fill="none" stroke="${G}" stroke-width="1"/><path d="M-12 12 q-6 16 6 22 h22 q12 -6 6 -22" fill="none" stroke="${G}" stroke-width=".9"/><circle r="8" fill="none" stroke="${G}" stroke-width=".8"/>`;
+      for(const [phi,o] of [[-P,245*D],[P,335*D]])g+=`<g data-c transform="translate(8 -6) rotate(${phi/D})" opacity=".45">${cyl(th-phi-po,fires(th,o),{w:8})}</g>`;
+      for(const [phi,o] of [[-P,-45*D],[P,45*D]])g+=`<g data-c transform="rotate(${phi/D})"><path d="M-11.5 -10 V-46 h-1 v-6 q0 -3 3 -3 h19 q3 0 3 3 v6 h-1 V-10 Z" fill="#0a0b0d"/>${cyl(th-phi,fires(th,o),{w:8})}</g>`;return g},t:'translate(124 222) scale(2.05)',m:'translate(-2 16) scale(.95)'},
+  v2h:{n:'V2 Harley',d:'Harley-Davidson, Indian',f:th=>{const P=Math.PI/8,D=Math.PI/180;let g=`<circle r="18" fill="none" stroke="${G}" stroke-width="1"/><path d="M-14 12 q-6 18 8 24 h22 q14 -6 8 -24" fill="none" stroke="${G}" stroke-width=".9"/><circle r="8" fill="none" stroke="${G}" stroke-width=".8"/>`;
+      for(const [phi,o] of [[-P,-22.5*D],[P,382.5*D]])g+=`<g data-c transform="rotate(${phi/D})">${cyl(th-phi,fires(th,o),{fins:1,w:10})}</g>`;return g},t:'translate(128 220) scale(2.05)',m:'translate(0 14) scale(.95)'},
+  one:{n:'Μονοκύλινδρος',d:'KTM 690, DR 650, Himalayan',f:th=>{let g=`<circle r="16" fill="none" stroke="${G}" stroke-width="1"/><path d="M-16 4 q-4 22 14 26 h12 q16 -4 12 -26" fill="none" stroke="${G}" stroke-width=".9"/><circle cx="20" cy="14" r="5" fill="none" stroke="${G}" stroke-width=".8"/>`;
+      const c=Math.cos(th),s=Math.sin(th);g+=`<line x1="20" y1="14" x2="${F(20+4*s)}" y2="${F(14-4*c)}" stroke="${G}" stroke-width="1"/><circle r="8" fill="none" stroke="${G}" stroke-width=".8"/>`;
+      return g+`<g transform="rotate(-12)">${cyl(th+12*Math.PI/180,fires(th,-12*Math.PI/180),{fins:1,w:12})}</g>`},t:'translate(128 214) scale(2.15)',m:'translate(0 12) scale(1)'},
+  el:{n:'Ηλεκτρικός',d:'Zero, LiveWire, Energica',f:th=>{let g=`<circle r="44" fill="none" stroke="${G}" stroke-width="1.1"/><circle r="40" fill="none" stroke="${G}" stroke-width=".5" opacity=".6"/>`;
+      for(let i=0;i<24;i++){const a=i*TAU/24;g+=`<line x1="${F(44*Math.cos(a))}" y1="${F(44*Math.sin(a))}" x2="${F(49*Math.cos(a))}" y2="${F(49*Math.sin(a))}" stroke="${G}" stroke-width=".8" opacity=".7"/>`}
+      const on=Math.floor((th/TAU*12*3)%12);
+      for(let i=0;i<12;i++){const a=i*TAU/12,hot=i===on||i===(on+6)%12;g+=`<g transform="rotate(${a*180/Math.PI})"><rect x="-5" y="-38" width="10" height="11" rx="2" fill="${hot?'url(#cmb)':'none'}" stroke="${G}" stroke-width=".9"/>${[0,1,2].map(k=>`<line x1="-4" y1="${-35+k*3.2}" x2="4" y2="${-35+k*3.2}" stroke="${G}" stroke-width=".45" opacity=".7"/>`).join('')}</g>`}
+      const r=th*3;g+=`<g transform="rotate(${F(r*180/Math.PI)})"><circle r="24" fill="none" stroke="${G}" stroke-width="1"/>`;
+      for(let i=0;i<8;i++){const a=i*TAU/8;g+=`<path d="M${F(17*Math.cos(a-.25))} ${F(17*Math.sin(a-.25))} A17 17 0 0 1 ${F(17*Math.cos(a+.25))} ${F(17*Math.sin(a+.25))} L${F(22*Math.cos(a+.22))} ${F(22*Math.sin(a+.22))} A22 22 0 0 0 ${F(22*Math.cos(a-.22))} ${F(22*Math.sin(a-.22))}Z" fill="${i%2?'none':'rgba(217,178,95,.25)'}" stroke="${G}" stroke-width=".7"/>`}
+      g+=`<line x1="-10" y1="0" x2="10" y2="0" stroke="${G}" stroke-width="1"/></g><circle r="7" fill="#0a0b0d" stroke="${G}" stroke-width="1"/>`;
+      return g+`<path d="M1.5 -5 l-4 6 h3.5 l-1.5 5 l4.5 -6.5 h-3.5 z" fill="#fbe9b4"/>`},t:'translate(128 196) scale(1.95)',m:'translate(0 -6) scale(1)'},
+  none:{n:'Κανένα',d:'μόνο ο τροχός',f:()=>'',t:'',m:''}
+};
+
+/* ---------- extra wheels (r = 58 like wheel()) ---------- */
+const COL={gold:['Χρυσό','url(#gd)','#7d5c1a'],silver:['Ασημί','url(#wsv)','#4c5159'],black:['Μαύρο','url(#gbk)','#000'],red:['Κόκκινο','url(#grd)','#6e120c'],blue:['Μπλε','url(#gbl)','#14306e']};
+function tyre(cx,cy,r){const f=n=>n.toFixed(1),P=(rr,a)=>[cx+Math.cos(a)*rr,cy+Math.sin(a)*rr];let tr='';
+  for(let i=0;i<48;i++){const a=i*Math.PI/24,[x1,y1]=P(r-.5,a),[x2,y2]=P(r-4.5,a+(i%2?.05:-.05));tr+=`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}"/>`}
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#wty)"/><g stroke="#25282d" stroke-width="1.8" stroke-linecap="round">${tr}</g><circle cx="${cx}" cy="${cy}" r="${r*.83}" fill="none" stroke="#25282d" stroke-width=".6"/>`}
+function disc(cx,cy,dr,petal){const f=n=>n.toFixed(1),P=(rr,a)=>[cx+Math.cos(a)*rr,cy+Math.sin(a)*rr];let d='';
+  if(petal){for(let i=0;i<=72;i++){const a=i*TAU/72,rr=dr*(i%2?1.04:.98)+dr*.16;const[x,y]=P(rr,a);d+=(i?'L':'M')+f(x)+' '+f(y)}d+='Z'}
+  let ho='';for(let i=0;i<48;i++){const[x,y]=P(dr*(i%2?1.08:.96),i*TAU/48);ho+=`<circle cx="${f(x)}" cy="${f(y)}" r=".9"/>`}
+  let bt='';for(let i=0;i<10;i++){const[x,y]=P(dr*.82,i*TAU/10);bt+=`<circle cx="${f(x)}" cy="${f(y)}" r="1.6"/>`}
+  return (petal?`<path d="${d}" fill="none" stroke="#9aa0a8" stroke-width=".8" opacity=".8"/>`:'')+`<circle cx="${cx}" cy="${cy}" r="${dr}" fill="none" stroke="url(#wdk)" stroke-width="${f(dr*.36)}"/><g fill="#15171a">${ho}</g><circle cx="${cx}" cy="${cy}" r="${f(dr*.82)}" fill="none" stroke="#1d2024" stroke-width="2.4"/><g fill="#c9ced6">${bt}</g>`}
+function rim(cx,cy,R,c){return `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${c[1]}" stroke-width="7"/><circle cx="${cx}" cy="${cy}" r="${(R-3.2).toFixed(1)}" fill="none" stroke="${c[2]}" stroke-width=".7" opacity=".8"/><circle cx="${cx}" cy="${cy}" r="${(R+3.1).toFixed(1)}" fill="none" stroke="#fff3cf" stroke-width=".5" opacity=".55"/>`}
+function poly(cx,cy,pts){return pts.map(([rr,a],i)=>(i?'L':'M')+(cx+Math.cos(a)*rr).toFixed(1)+' '+(cy+Math.sin(a)*rr).toFixed(1)).join('')+'Z'}
+function wSport(cx,cy,r,col){const c=COL[col],R=r*.745,hub=r*.16;let sp='';
+  for(let i=0;i<5;i++){const a=i*TAU/5-Math.PI/2;sp+=`<path d="${poly(cx,cy,[[hub,a-.34],[R*.5,a-.2],[R-1,a-.36],[R-1,a-.2],[R*.6,a],[R-1,a+.2],[R-1,a+.36],[R*.5,a+.2],[hub,a+.34]])}" fill="${c[1]}" stroke="${c[2]}" stroke-width=".8" stroke-linejoin="round"/><path d="${poly(cx,cy,[[R*.5,a-.17],[R*.82,a-.27],[R*.82,a-.25],[R*.52,a-.12]])}" fill="#fff" opacity=".25"/>`}
+  return `<g class="spin">${tyre(cx,cy,r)}${disc(cx,cy,R*.7,1)}${sp}${rim(cx,cy,R,c)}<circle cx="${cx}" cy="${cy}" r="${hub*1.25}" fill="#16181c" stroke="${c[1]}" stroke-width="1.6"/>${[0,1,2,3,4].map(i=>{const a=i*TAU/5;return `<circle cx="${(cx+Math.cos(a)*hub*.7).toFixed(1)}" cy="${(cy+Math.sin(a)*hub*.7).toFixed(1)}" r="1.2" fill="#c9ced6"/>`}).join('')}<circle cx="${cx}" cy="${cy}" r="${hub*.4}" fill="#0f1113" stroke="url(#wsv)" stroke-width="1.4"/></g>`}
+function wCast(cx,cy,r,col){const c=COL[col],R=r*.745,hub=r*.17;let sp='';
+  for(let i=0;i<10;i++){const a=i*TAU/10-Math.PI/2;sp+=`<path d="${poly(cx,cy,[[hub,a-.15],[R-1,a-.05],[R-1,a+.05],[hub,a+.15]])}" fill="${c[1]}" stroke="${c[2]}" stroke-width=".6"/>`}
+  return `<g class="spin">${tyre(cx,cy,r)}${disc(cx,cy,R*.66,0)}${sp}${rim(cx,cy,R,c)}<circle cx="${cx}" cy="${cy}" r="${hub*1.1}" fill="#16181c" stroke="${c[1]}" stroke-width="1.6"/><circle cx="${cx}" cy="${cy}" r="${hub*.45}" fill="#0f1113" stroke="url(#wsv)" stroke-width="1.4"/></g>`}
+function wLaced(cx,cy,r,col){const c=COL[col],R=r*.76,hub=r*.2,n=36;let sp='',np='';const P=(rr,a)=>[cx+Math.cos(a)*rr,cy+Math.sin(a)*rr];
+  for(let i=0;i<n;i++){const sd=i%2,a=i*TAU/n,b=a+(sd?1:-1)*1.0,[x1,y1]=P(hub*.92,a),[x2,y2]=P(R*.985,b);sp+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${sd?'#c9ced6':'#8f959e'}"/>`;np+=`<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r=".8"/>`}
+  return `<g class="spin">${tyre(cx,cy,r)}<g stroke-width=".8">${sp}</g>${rim(cx,cy,R,c)}<g fill="#e9edf2">${np}</g><circle cx="${cx}" cy="${cy}" r="${hub}" fill="#16181c" stroke="url(#wsv)" stroke-width="2.4"/><circle cx="${cx}" cy="${cy}" r="${hub*.62}" fill="none" stroke="url(#wsv)" stroke-width=".8"/><circle cx="${cx}" cy="${cy}" r="${hub*.3}" fill="#0f1113" stroke="url(#wsv)" stroke-width="1.2"/></g>`}
+function wGS(cx,cy,r,col){let s=wheel(cx,cy,r);if(col!=='gold'){const c=COL[col];s=s.replace('stroke="url(#gd)" stroke-width="7"',`stroke="${c[1]}" stroke-width="7"`).replace('stroke="#7d5c1a"',`stroke="${c[2]}"`)}return s}
+const WHL={
+  gs:{n:'Ακτινωτός σταυρωτός',d:'GS, Adventure, off-road',f:wGS},
+  sport:{n:'Sport σφυρήλατος',d:'5 διπλές ακτίνες, για sport',f:wSport},
+  cast:{n:'Χυτός 10 ακτίνων',d:'δρόμου, naked, touring',f:wCast},
+  laced:{n:'Κλασικός ακτινωτός',d:'scrambler, cruiser, παλιές',f:wLaced}
+};
+const DEFS_EXTRA=`<linearGradient id="gbk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a5f68"/><stop offset=".5" stop-color="#23262b"/><stop offset="1" stop-color="#0c0d0f"/></linearGradient>
+<linearGradient id="grd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a7a"/><stop offset=".5" stop-color="#d8342a"/><stop offset="1" stop-color="#8c1710"/></linearGradient>
+<linearGradient id="gbl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8cc0ff"/><stop offset=".5" stop-color="#2f6fd8"/><stop offset="1" stop-color="#17357a"/></linearGradient>`;
+
+return {ENG,WHL,COL,DEFS_EXTRA}})();
+const LOOK0={e:'boxer',w:'gs',c:'gold'};
+const look=()=>Object.assign({},LOOK0,(S.x&&S.x.look)||{});
+const _heroSVG=heroSVG;
+function heroWith(L,id){let s=_heroSVG().replace('</defs>',DEFS_EXTRA+'</defs>').replace(BASEWHEEL,WHL[L.w].f(0,0,58,L.c));
+  const e=ENG[L.e]||ENG.boxer;s=s.replace(/<g id="boxer" transform="[^"]*">[\s\S]*?<\/g><rect y="280"/,()=>`<g id="${id||'boxer'}"${id?` data-eng="${L.e}"`:''} transform="${e.t}">${e.f(0)}</g><rect y="280"`);return s}
+heroSVG=function(){return heroWith(look())};
+boxer=function(th){const e=ENG[look().e]||ENG.boxer;return e.f(th)};
+/* engines drawn in the picker sheet */
+(function(){let last=0;const still=matchMedia('(prefers-reduced-motion: reduce)').matches;const tk=t=>{if(t-last>33){last=t;const th=still?0:t/1600*TAU2;
+  $$('#sheet [data-eng]').forEach(g=>{const e=ENG[g.dataset.eng];if(e)g.innerHTML=e.f(th)})}requestAnimationFrame(tk)};requestAnimationFrame(tk)})();
+const TAU2=Math.PI*2;
+
+/* ---------- brands ---------- */
+const BRANDS=[['BMW','BMW','#2f80ed'],['Ducati','DU','#d8342a'],['KTM','KTM','#ff6a00'],['Yamaha','YA','#2f5fd8'],['Honda','HO','#e0302a'],['Kawasaki','KA','#5bc236'],['Suzuki','SU','#2f6fd8'],['Triumph','TR','#c9ced6'],
+['Harley-Davidson','HD','#ff7a1a'],['Aprilia','AP','#d8342a'],['Moto Guzzi','MG','#c62828'],['MV Agusta','MV','#d8342a'],['Husqvarna','HQ','#3b5bdb'],['GasGas','GG','#e53935'],['Royal Enfield','RE','#c9a14a'],['Benelli','BE','#2e9e57'],
+['CFMoto','CF','#1e88e5'],['Indian','IN','#b71c1c'],['Triumph','',''],['Beta','BT','#e53935'],['Sherco','SH','#1565c0'],['Fantic','FA','#e53935'],['Bimota','BI','#d8342a'],['Norton','NO','#c9ced6'],
+['Moto Morini','MM','#c62828'],['Voge','VO','#1e88e5'],['Zontes','ZO','#c9ced6'],['QJ Motor','QJ','#e53935'],['Brixton','BX','#c9a14a'],['Mash','MA','#c9a14a'],['Kymco','KY','#1e88e5'],['SYM','SYM','#1e88e5'],
+['Piaggio','PI','#1e88e5'],['Vespa','VE','#2e9e57'],['Peugeot','PE','#c9ced6'],['Can-Am','CA','#ffb300'],['Buell','BU','#d8342a'],['Zero','ZE','#c9ced6'],['Energica','EN','#5bc236'],['LiveWire','LW','#ff7a1a']].filter(b=>b[1]);
+
+const BR_ALIAS={'Harley-Davidson':['harley','h-d'],'Moto Guzzi':['guzzi'],'MV Agusta':['agusta'],'Royal Enfield':['enfield'],'Husqvarna':['husky'],'GasGas':['gas gas'],'CFMoto':['cf moto','cf-moto'],'Can-Am':['can am'],'QJ Motor':['qjmotor'],'LiveWire':['live wire']};
+const brandOf=b=>{b=b||S;const t=' '+((b.bike.name||'')+' '+(b.bike.trim||'')).toLowerCase()+' ';
+  for(const br of BRANDS){const ns=[br[0].toLowerCase(),...(BR_ALIAS[br[0]]||[])];if(ns.some(n=>new RegExp('(^|[^a-z0-9])'+n.replace(/[.*+?^${}()|[\]\\-]/g,'\\$&')+'([^a-z0-9]|$)').test(t)))return br}
+  if(/\bgs\b|\br ?1[0-9]{3}\b|\bs ?1000 ?rr\b|\bf ?[789]\d0\b/i.test(t))return BRANDS[0];
+  const w=(b.bike.name||'').trim().split(/\s+/)[0]||'';return w?[w,w.slice(0,2).toUpperCase(),'#8a92a0']:null};
+const LOGOK=b=>'gs1250.logo.'+(b||S).id;
+function badge(sz,b){b=b||S;const lg=localStorage.getItem(LOGOK(b));if(lg)return `<span class="gbadge img" style="width:${sz}px;height:${sz}px;background-image:url('${lg}')"></span>`;
+  const br=brandOf(b);if(!br)return '';return `<span class="gbadge" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*(br[1].length>2?.27:.32))}px">${esc(br[1])}<i style="background:${br[2]}"></i></span>`}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.gbadge{flex:none;display:inline-grid;place-items:center;border-radius:50%;border:1.5px solid var(--gold);background:radial-gradient(circle at 35% 30%,var(--panel2),var(--panel));color:var(--gold2);font-weight:800;letter-spacing:0;position:relative;line-height:1}
+.gbadge i{position:absolute;right:-1px;bottom:-1px;width:28%;height:28%;border-radius:50%;border:2px solid var(--bg)}
+.gbadge.img{background:#fff center/cover no-repeat;border-color:var(--line)}
+html.light .gbadge{color:#8a6a1f}
+.nmrow{display:flex;align-items:center;gap:12px;margin-top:4px}.nmrow h1{margin:0!important}
+.lkhero{position:relative;height:178px;margin:0 -4px;border-radius:18px;overflow:hidden;background:var(--bg);border:1px solid var(--line)}.lkhero svg{position:absolute;inset:0;width:100%;height:100%}
+.lkgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lkopt{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:8px 8px 10px;text-align:left;position:relative;min-height:44px}
+.lkopt svg{display:block;width:100%;height:92px}.lkopt b{display:block;font-size:14px;font-weight:650;margin:4px 4px 0}.lkopt small{display:block;font-size:12px;color:var(--mute);margin:0 4px;line-height:1.3}
+.lkopt.on{border-color:var(--gold);background:linear-gradient(180deg,rgba(217,178,95,.16),rgba(217,178,95,.06))}.lkopt.on b{color:var(--gold2)}html.light .lkopt.on b{color:#8a6a1f}
+.lkopt.on:after{content:"";position:absolute;right:10px;top:10px;width:18px;height:18px;border-radius:50%;background:var(--gold) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12l4 4 8-9' fill='none' stroke='%230a0b0d' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
+.lksw{display:flex;gap:8px;flex-wrap:wrap}.lksw button{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:600}
+.lksw button i{width:26px;height:26px;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}.lksw button.on{border-color:var(--gold);color:var(--gold2);background:rgba(217,178,95,.14)}
+.lkrow{display:flex;align-items:center;gap:12px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:10px 12px;min-height:60px;width:100%;text-align:left}
+.lkrow .grow b{display:block;font-size:15px}.lkrow .grow small{display:block;font-size:12.5px;color:var(--mute)}.lkrow .act{color:var(--gold);font-weight:600;font-size:14px}
+#nb-sug{display:none;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:-4px}#nb-sug.on{display:block}
+#nb-sug button{display:flex;align-items:center;gap:12px;width:100%;height:52px;padding:0 12px;border-bottom:1px solid var(--line);font-size:16px;text-align:left}#nb-sug button:last-child{border-bottom:0}
+</style>`);
+const SWC={gold:'linear-gradient(135deg,#fbe9b4,#d9b25f 50%,#9c7526)',silver:'linear-gradient(135deg,#f2f4f7,#a9afb8 50%,#5d636c)',black:'linear-gradient(135deg,#5a5f68,#23262b 50%,#0c0d0f)',red:'linear-gradient(135deg,#ff8a7a,#d8342a 50%,#8c1710)',blue:'linear-gradient(135deg,#8cc0ff,#2f6fd8 50%,#17357a)'};
+const ENGORDER=['boxer','i4','i4x','i3','p2','v2','v2h','v4','one','el','none'];
+function lkSVGdefs(){return `<svg width="0" height="0" style="position:absolute"><defs>${_heroSVG().match(/<defs>([\s\S]*?)<\/defs>/)[1]}${DEFS_EXTRA}</defs></svg>`}
+function lkWheels(L){return Object.entries(WHL).map(([k,w])=>`<button class="lkopt ${k===L.w?'on':''}" data-lk="w:${k}"><svg viewBox="-64 -64 128 128">${w.f(0,0,58,L.c)}</svg><b>${w.n}</b><small>${w.d}</small></button>`).join('')}
+function fLook(){const L=DM.lk=look();
+  tsheet('Εμφάνιση αρχικής',`${lkSVGdefs()}<div class="lkhero" id="lkhero">${heroWith(L,'lkx')}</div>
+  <h3 style="margin-top:6px">Κινητήρας</h3><div class="lkgrid">${ENGORDER.map(k=>{const e=ENG[k];return `<button class="lkopt ${k===L.e?'on':''}" data-lk="e:${k}"><svg viewBox="-80 -64 160 112">${k==='none'?'<text x="0" y="6" text-anchor="middle" fill="#5d636c" font-size="15">—</text>':`<g data-eng="${k}" transform="${e.m}">${e.f(0)}</g>`}</svg><b>${e.n}</b><small>${e.d}</small></button>`}).join('')}</div>
+  <h3 style="margin-top:6px">Τροχός</h3><div class="lkgrid" id="lkw">${lkWheels(L)}</div>
+  <h3 style="margin-top:6px">Χρώμα ζάντας</h3><div class="lksw">${Object.entries(COL).map(([k,c])=>`<button class="${k===L.c?'on':''}" data-lk="c:${k}"><i style="background:${SWC[k]}"></i>${c[0]}</button>`).join('')}</div>
+  <div class="small mute">Αν έχεις βάλει φωτογραφία της μηχανής, στην αρχική φαίνεται η φωτογραφία.</div>
+  <button class="btn pri wide" data-lk="save">Αποθήκευση</button>`,['data-dm','set:profile'])}
+function lkPaint(){const L=DM.lk,h=$('#lkhero');if(!h)return;h.innerHTML=heroWith(L,'lkx');const g=h.querySelector('#lkx');if(g&&ENG[L.e]){g.setAttribute('data-eng',L.e)}
+  $$('#sheet [data-lk^="e:"]').forEach(b=>b.classList.toggle('on',b.dataset.lk==='e:'+L.e));$$('#sheet [data-lk^="c:"]').forEach(b=>b.classList.toggle('on',b.dataset.lk==='c:'+L.c));
+  $('#lkw').innerHTML=lkWheels(L);if(window.enDOM)enDOM($('#lkw'))}
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-lk]');if(!b)return;ev.stopPropagation();ev.preventDefault();const [k,v]=b.dataset.lk.split(':');
+  if(k==='save'){S.x.look=Object.assign({},DM.lk);dirty=false;touch();render();toast('Αποθηκεύτηκε');return $('#sback').click()}
+  DM.lk[k]=v;dirty=JSON.stringify(DM.lk)!==JSON.stringify(look());lkPaint()},true);
+
+/* ---------- logo ---------- */
+function saveLogo(f){const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{try{const n=160,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),s=Math.min(im.width,im.height);
+    x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,n,n);let d=c.toDataURL('image/png');if(d.length>90000)d=c.toDataURL('image/jpeg',.85);
+    localStorage.setItem(LOGOK(),d);if(localStorage.getItem(LOGOK())!==d)throw 0;toast('Το λογότυπο μπήκε')}catch(e){toast('Το λογότυπο δεν χώρεσε στη μνήμη')}URL.revokeObjectURL(u);render();fProfile()};
+  im.onerror=()=>{URL.revokeObjectURL(u);toast('Η εικόνα δεν διαβάστηκε')};im.src=u}
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-lg]');if(!b)return;ev.stopPropagation();ev.preventDefault();const a=b.dataset.lg;
+  if(a==='pick')return pick('image/*',saveLogo);if(a==='del'){localStorage.removeItem(LOGOK());toast('Το λογότυπο βγήκε');render();fProfile()}if(a==='look')fLook()},true);
+
+/* ---------- home: badge next to the name; add-bike: brand list ---------- */
+const _render14=render;
+render=function(){_render14();
+  if(tab==='home'&&!adding()){const h=$('#view .top h1');if(h&&!h.parentNode.classList.contains('nmrow')){const bd=badge(44);if(bd){const r=document.createElement('div');r.className='nmrow';h.replaceWith(r);r.insertAdjacentHTML('beforeend',bd);r.appendChild(h)}}}
+  if(tab==='home'&&adding()){const i=$('#nb-brand');if(i&&!$('#nb-sug')){i.closest('.g2').insertAdjacentHTML('afterend','<div id="nb-sug"></div>');
+    const sug=$('#nb-sug');i.addEventListener('input',()=>{const q=i.value.trim().toLowerCase();const m=q?BRANDS.filter(b=>b[0].toLowerCase().startsWith(q)||(BR_ALIAS[b[0]]||[]).some(a=>a.startsWith(q))).slice(0,5):[];
+      if(m.length===1&&m[0][0].toLowerCase()===q){sug.classList.remove('on');return}
+      sug.innerHTML=m.map(b=>`<button data-brand="${esc(b[0])}">${badge(34,{id:'-',bike:{name:b[0],trim:''}})}<b>${esc(b[0])}</b></button>`).join('');sug.classList.toggle('on',!!m.length)});
+    sug.addEventListener('click',e=>{const b=e.target.closest('[data-brand]');if(!b)return;i.value=b.dataset.brand;sug.classList.remove('on');const m=$('#nb-model');if(m)m.focus()})}}
+  hist()};
+
+/* ---------- profile: home look + logo rows ---------- */
+const _fProfile14=fProfile;
+fProfile=function(){_fProfile14();if(DM.ptab!=='info')return;const ph=$('#sbody [data-act="photo"]');if(!ph)return;const L=look();
+  ph.closest('.g2').insertAdjacentHTML('beforebegin',`<button class="lkrow" data-lg="look"><svg viewBox="-80 -64 160 112" style="width:64px;height:46px;flex:none">${L.e==='none'?'':`<g transform="${ENG[L.e].m}">${ENG[L.e].f(.4)}</g>`}</svg><span class="grow"><b>Εμφάνιση αρχικής</b><small>${ENG[L.e].n} · ${WHL[L.w].n} · ${COL[L.c][0]}</small></span><span class="mute">${I(P.chev,18)}</span></button>
+   <div class="lkrow">${badge(40)||'<span class="gbadge" style="width:40px;height:40px;border-style:dashed;color:var(--mute)">+</span>'}<span class="grow"><b>Λογότυπο</b><small>${localStorage.getItem(LOGOK())?'δικό σου λογότυπο':'σήμα από τη μάρκα · ή βάλε δικό σου'}</small></span>
+   ${localStorage.getItem(LOGOK())?'<button class="btn sm sec" data-lg="del">Χωρίς</button>':''}<button class="btn sm sec" data-lg="pick">Επιλογή</button></div>`);
+  const sv=$('#sbody').querySelector('svg defs');if(!$('#sbody .lkdefs'))$('#sbody').insertAdjacentHTML('afterbegin',`<div class="lkdefs">${lkSVGdefs()}</div>`);
+  const n=[...$$('#sbody .small.mute')].find(x=>/τρεις γραμμές/.test(x.textContent));if(n)n.textContent='Οι τρεις γραμμές φαίνονται μόνο αν το όνομα ή η περιγραφή γράφει BMW ή GS.';
+  if(window.enDOM)enDOM($('#sheet'))};
+
+/* ---------- swipes: tabs, back from the left edge ---------- */
+const TABK=['home','service','tyres','costs','manual'];
+function goTab(t,dir){if(t===tab&&!adding())return;slide(dir,()=>{const b=$(`#tabs [data-tab="${t}"]`);if(b)b.click();$('#view').scrollTop=0})}
+let sw=null;
+const hscroll=el=>{for(let n=el;n&&n.id!=='view'&&n!==document.body;n=n.parentElement){if(n.scrollWidth>n.clientWidth+4){const o=getComputedStyle(n).overflowX;if(o==='auto'||o==='scroll')return true}if(n.matches&&n.matches('input,textarea,select,canvas,.pdfwrap,iframe'))return true}return false};
+document.addEventListener('touchstart',e=>{if(e.touches.length!==1){sw=null;return}const t=e.touches[0],open=$('#app').classList.contains('open');
+  sw={x:t.clientX,y:t.clientY,t:Date.now(),edge:t.clientX<26,open,ok:!open&&!!e.target.closest('#view')&&!hscroll(e.target)&&!(tab==='home'&&e.target.closest('.hero'))}},{passive:true});
+document.addEventListener('touchend',e=>{if(!sw)return;const s=sw;sw=null;const t=e.changedTouches[0],dx=t.clientX-s.x,dy=t.clientY-s.y,dt=Date.now()-s.t;
+  if(Math.abs(dx)<60||Math.abs(dx)<1.8*Math.abs(dy)||dt>700)return;
+  if(s.edge&&dx>0&&s.open){const k=$('#sback');if(k&&!k.hidden)k.click();else guard(closeSheet);return}
+  if(!s.ok)return;const i=TABK.indexOf(tab),j=i+(dx<0?1:-1);if(j>=0&&j<TABK.length)goTab(TABK[j],dx<0?1:-1)});
+
+/* ---------- Android back button / gesture ---------- */
+let hIgnore=false;
+const deep=()=>$('#app').classList.contains('open')||tab!=='home'||adding();
+let hT=0;function hist(){clearTimeout(hT);hT=setTimeout(()=>{try{if(hIgnore)return;const on=history.state&&history.state.gs;if(deep()&&!on)history.pushState({gs:1},'');else if(!deep()&&on){hIgnore=true;history.back()}}catch(e){}},30)}
+addEventListener('popstate',()=>{if(hIgnore){hIgnore=false;hist();return}
+  if($('#app').classList.contains('open')){const k=$('#sback');if(k&&!k.hidden)k.click();else guard(closeSheet)}
+  else if(adding())switchBike(R.cur);else if(tab!=='home')goTab('home',-1);hist()});
+const _sheet14=sheet;sheet=function(t,h){_sheet14(t,h);hist()};const _close14=closeSheet;closeSheet=function(){_close14();hist()};
+
+Promise.resolve().then(()=>addEN({"Εμφάνιση αρχικής":"Home picture","Κινητήρας":"Engine","Τροχός":"Wheel","Χρώμα ζάντας":"Rim colour","Αν έχεις βάλει φωτογραφία της μηχανής, στην αρχική φαίνεται η φωτογραφία.":"If you have added a photo of the bike, the home screen shows the photo.",
+ "Λογότυπο":"Logo","δικό σου λογότυπο":"your own logo","σήμα από τη μάρκα · ή βάλε δικό σου":"badge from the make · or add your own","Χωρίς":"None","Επιλογή":"Choose","Το λογότυπο μπήκε":"Logo added","Το λογότυπο δεν χώρεσε στη μνήμη":"The logo did not fit in storage","Η εικόνα δεν διαβάστηκε":"The picture could not be read","Το λογότυπο βγήκε":"Logo removed",
+ "Οι τρεις γραμμές φαίνονται μόνο αν το όνομα ή η περιγραφή γράφει BMW ή GS.":"The three stripes show only when the name or description says BMW or GS.",
+ "Τετρακύλινδρος crossplane":"Inline-4 crossplane","Τετρακύλινδρος":"Inline-4","Τρικύλινδρος":"Triple","Δικύλινδρος σε σειρά":"Parallel twin","Μονοκύλινδρος":"Single","Ηλεκτρικός":"Electric","Κανένα":"None","μόνο ο τροχός":"wheel only",
+ "Ακτινωτός σταυρωτός":"Cross-spoke","GS, Adventure, off-road":"GS, Adventure, off-road","Sport σφυρήλατος":"Sport forged","5 διπλές ακτίνες, για sport":"5 split spokes, for sport bikes","Χυτός 10 ακτίνων":"Cast 10-spoke","δρόμου, naked, touring":"road, naked, touring","Κλασικός ακτινωτός":"Classic laced","scrambler, cruiser, παλιές":"scrambler, cruiser, classics",
+ "Χρυσό":"Gold","Ασημί":"Silver","Μαύρο":"Black","Κόκκινο":"Red","Μπλε":"Blue"}));
+
 render();if(cfg().token)sync();startCloud();
 })();
 
@@ -1605,6 +1813,8 @@ new MutationObserver(ms=>{if(LANG!=='en')return;ms.forEach(m=>{if(m.type==='char
   .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title']});
 enDOM(document.body);
 {const sb=document.getElementById('sback');if(sb){const f=()=>sb.setAttribute('aria-label',LANG==='en'?'Back':'Πίσω');f();document.addEventListener('click',()=>setTimeout(f,0))}}
+
+function addEN(o){Object.assign(GEN,o);GKEYS.length=0;Object.keys(GEN).filter(k=>GEN[k]!==k).sort((a,b)=>b.length-a.length).forEach(k=>GKEYS.push([k,new RegExp('(?<!['+GB+'])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?!['+GB+'])','g')]));}
 
 /* iPhone home-screen app: the page can come out shorter than the screen (a strip stays empty under the bottom menu). Stretch #app to the real screen height. */
 (function(){const st=()=>{try{const sa=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,ios=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);

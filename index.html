@@ -246,7 +246,7 @@ td.v{font:700 15px var(--disp);color:var(--gold2);white-space:nowrap;text-align:
 
 <script>
 'use strict';
-const VERSION=14, LS='gs1250.data', CF='gs1250.sync', FILE='gs1250.json';let PH='gs1250.photo';
+const VERSION=15, LS='gs1250.data', CF='gs1250.sync', FILE='gs1250.json';let PH='gs1250.photo';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -1816,11 +1816,15 @@ enDOM(document.body);
 
 function addEN(o){Object.assign(GEN,o);GKEYS.length=0;Object.keys(GEN).filter(k=>GEN[k]!==k).sort((a,b)=>b.length-a.length).forEach(k=>GKEYS.push([k,new RegExp('(?<!['+GB+'])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?!['+GB+'])','g')]));}
 
-/* iPhone home-screen app: the page can come out shorter than the screen (a strip stays empty under the bottom menu). Stretch #app to the real screen height. */
-(function(){const st=()=>{try{const sa=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,ios=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  const a=document.getElementById('app');if(!a)return;const port=innerHeight>innerWidth,gap=screen.height-innerHeight;
-  a.style.bottom=(sa&&ios&&port&&gap>20&&gap<130)?(-gap)+'px':''}catch(e){}};
-  st();addEventListener('resize',st);addEventListener('orientationchange',()=>setTimeout(st,300));setTimeout(st,600)})();
+/* iPhone home-screen app: after the keyboard closes, iOS can leave the page shorter than the screen
+   (menu pushed up, dark strip under it) until the app is restarted. When that happens, make WebKit measure the screen again. */
+(function(){let maxH=innerHeight;addEventListener('resize',()=>{if(innerHeight>maxH)maxH=innerHeight});
+  const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)};
+  const fix=()=>{if(typing()||maxH-innerHeight<=4)return;const app=document.getElementById('app'),v=document.getElementById('view'),sb=document.getElementById('sbody');
+    const t=v?v.scrollTop:0,ts=sb?sb.scrollTop:0;app.style.display='none';void app.offsetHeight;app.style.display='';if(v)v.scrollTop=t;if(sb)sb.scrollTop=ts};
+  window.__vfix=fix;window.__vmax=v=>{maxH=v};
+  document.addEventListener('focusout',()=>{setTimeout(fix,140);setTimeout(fix,600)},true);
+  addEventListener('pageshow',()=>setTimeout(fix,300));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(fix,300)})})();
 
 </script>
 </body>

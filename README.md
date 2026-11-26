@@ -3,6 +3,28 @@
 Service log for a BMW R 1250 GS. An installable web app for GitHub Pages, like My Pool.
 
 
+
+## Version 10
+New files in this version: `pdf.min.js` and `pdf.worker.min.js` (PDF.js, open source, used to show your own manual). Upload them next to `index.html`.
+
+- Several bikes: swipe left/right on the home picture, "+" adds a bike (ready GS 1250 data or an empty profile). Each bike has its own history, tyres, costs, intervals, torques and specifications. The three stripes and the boxer show only when the name or description says BMW or GS.
+- Settings (gear icon) drop down from the top, in categories: bike profile, service intervals, PDF report (opens inside the app, zoom, save/share), backup (save to / load from the device, GitHub sync), appearance (dark, light, automatic), language and notifications. No Close button: tap outside or drag the handle; unsaved changes ask first.
+- Service intervals: add, rename, delete. The maintenance schedule is built from them, with coloured dots (done, coming up, overdue, not yet, no record), fixed name and time columns, and it extends past 100,000 km.
+- Service item text is editable, with extra lines. Own work labels in a new entry. Torques for the chosen job inside the entry form.
+- Tyres: profiles, pressures (road, loaded, off-road), seasons, sizes picked from a list, and a two-step change (final kilometres of the old tyres, then the new ones).
+- Guides: own menu that stays in place, sections can be hidden, torques grouped by job and fully editable, own manual PDF with page shortcuts (kept on the phone), YouTube videos with your own names.
+- Buttons are at least 44 px.
+- Data file: `gs1250.json` now holds all bikes. The first bike is also written in the old layout, so a phone still on version 9 keeps working and cannot wipe the other bikes.
+- The new screens are in Greek only for now.
+
+## Version 9
+- Home screen: animated boxer engine on the left in gold lines (crank turns, both pistons move out together, small flash at ignition). Still drawing if the phone asks for reduced motion.
+- Wheel a little smaller and further right to make room.
+- The "Add a photo of your bike" button is gone from the home screen (still in Settings → Use my own photo).
+
+## Version 8
+- Home screen wheel redrawn closer to the real one: gold rim, 40 silver cross-spokes fixed at the rim shoulder, black hub, 305 mm drilled brake disc, tyre with tread. It still turns slowly.
+
 ## Version 7
 - PDF report: no purchase price, no "My work / Dealer" column. Shows the service and what was done (and the shop name only if typed). Costs stay.
 - Manual tab: new Checklists — BMW service standard scope (18 checks), diagnostic after the service (MotoScan), battery change, rear brake soft (BMW TSB steps), reset adaptation values, ABS bleed. Ticks are saved and synced; "Log it in the history" opens a pre-filled entry.

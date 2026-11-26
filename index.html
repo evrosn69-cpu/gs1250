@@ -246,7 +246,7 @@ td.v{font:700 15px var(--disp);color:var(--gold2);white-space:nowrap;text-align:
 
 <script>
 'use strict';
-const VERSION=9, LS='gs1250.data', CF='gs1250.sync', PH='gs1250.photo', FILE='gs1250.json';
+const VERSION=10, LS='gs1250.data', CF='gs1250.sync', FILE='gs1250.json';let PH='gs1250.photo';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -427,7 +427,7 @@ function vHome(){
   let alerts='';
   if(!cur)alerts+=`<div class="banner info">Start by entering the kilometres on your dash.</div>`;
   else if(age>=30)alerts+=`<div class="banner warn">Kilometres last updated ${age} days ago. Time for a new reading.</div>`;
-  const oil=stat(ITEMS[0]);
+  const oilIt=ITEMS.find(i=>i.id==='oil'),oil=oilIt?stat(oilIt):{};
   if(oil.state==='due'&&oil.dLeft!=null&&oil.dLeft<=0)alerts+=`<div class="banner bad">A year has passed since the last oil change (${fd(oil.L.d)}). Change the engine oil and filter.</div>`;
   return `<div class="top"><div><div class="eyebrow">${esc(S.bike.trim)}</div><h1 style="margin-top:4px">${esc(S.bike.name)}</h1><div class="stripe"><i></i><i></i><i></i></div></div>
    <button class="iconbtn" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24">${IC.gear}</svg><span class="dot ${sync?syncState:''}" id="sdot"></span></button></div>
@@ -468,9 +468,9 @@ function vService(){
 
 function vTyres(){
   const ts=[...S.tyres].sort((a,b)=>b.d.localeCompare(a.d)||b.km-a.km);
-  const cur=p=>{const t=ts.find(x=>x.pos===p);if(!t)return `<div class="card"><div class="eyebrow">${p==='F'?'Front · 120/70 R19':'Rear · 170/60 R17'}</div><div class="mute small" style="margin-top:10px">No tyre recorded</div></div>`;
+  const cur=p=>{const t=ts.find(x=>x.pos===p);if(!t)return `<div class="card"><div class="eyebrow">${p==='F'?'Front':'Rear'}${S.x&&S.x.size[p]?' · '+S.x.size[p]:''}</div><div class="mute small" style="margin-top:10px">No tyre recorded</div></div>`;
     const i=tyreInfo(t),prev=ts.filter(x=>x.pos===p&&x!==t).map(x=>tyreInfo(x).done)[0];
-    return `<button class="card" data-tyre="${t.id}" style="text-align:left"><div class="eyebrow">${p==='F'?'Front · 120/70 R19':'Rear · 170/60 R17'}</div>
+    return `<button class="card" data-tyre="${t.id}" style="text-align:left"><div class="eyebrow">${p==='F'?'Front':'Rear'}${t.size||(S.x&&S.x.size[p])?' · '+(t.size||S.x.size[p]):''}</div>
      <h3 style="margin:8px 0 2px">${esc([t.brand,t.model].filter(Boolean).join(' ')||'Tyre')}</h3>
      <div class="num" style="font:700 26px var(--disp);margin:8px 0 2px">${km(i.done)}<span class="small mute"> km</span></div>
      <div class="small mute" style="margin-bottom:10px">${prev?'last one did '+km(prev)+' km':'since '+fd(t.d)}</div>
@@ -959,6 +959,7 @@ function makeReport(){
   h2('Odometer readings');
   table([{t:'Date',w:.3},{t:'Km',w:.7}],[...S.odo].sort((a,b)=>a.d.localeCompare(b.d)).map(o=>[fd(o.d),km(o.km)]));
   y+=24;need(30);x.font=F(16);x.fillStyle='#777';x.fillText(T('Created '+fd(iso())+' with GS 1250 Service Log.'),M,y);
+  window._pages=pages.map(c=>c.toDataURL('image/jpeg',.8));
   return makePDF(pages.map(c=>Uint8Array.from(atob(c.toDataURL('image/jpeg',.88).split(',')[1]),ch=>ch.charCodeAt(0))),W,H);
 }
 function makePDF(jpegs,w,h){
@@ -1051,10 +1052,472 @@ async function enablePush(){const say=m=>{const e=$('#n-msg');if(e)e.textContent
 }
 
 /* ---------- start ---------- */
-render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(cfg().token)sync();
-startCloud();
+</script>
+<script>
+/* GS Log 10 · several bikes, settings in categories, tyre profiles, editable intervals/torques, own manual and videos */
+(function(){
+const I=(d,s)=>`<svg viewBox="0 0 24 24" style="width:${s||20}px;height:${s||20}px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block;position:static">${d}</svg>`;
+function gear(){const n=8,ro=9.4,ri=7.2,w=Math.PI/n,p=[];for(let i=0;i<n;i++){const a=i*2*Math.PI/n-Math.PI/2;
+  [[ri,a-.56*w],[ro,a-.3*w],[ro,a+.3*w],[ri,a+.56*w]].forEach(([r,t])=>p.push((12+Math.cos(t)*r).toFixed(2)+' '+(12+Math.sin(t)*r).toFixed(2)))}
+  return `<path d="M${p.join('L')}Z"/><circle cx="12" cy="12" r="3.1"/>`}
+const P={chev:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',plus:'<path d="M12 5v14M5 12h14"/>',
+ idc:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16c.7-1.6 5.7-1.6 6.4 0M14.5 10h4M14.5 13.5h3"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+ cloud:'<path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5a4.5 4.5 0 0 1 .5 9.5z"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+ play:'<path d="M8.5 5.5v13l10.5-6.5z"/>',mark:'<path d="M7 4h10v16l-5-3.5L7 20z"/>',nut:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="12" r="3.2"/>',
+ share:'<path d="M12 15V4M8 7.5 12 4l4 3.5"/><path d="M6 12v7h12v-7"/>',dl:'<path d="M12 4v11M8 11.5 12 15l4-3.5"/><path d="M5 19h14"/>',fuse:'<rect x="4" y="9" width="16" height="6" rx="2"/><path d="M2 12h2M20 12h2M9 12h6"/>',
+ sun:'<circle cx="12" cy="12" r="3.5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',snow:'<path d="M12 3v18M4.2 7.5l15.600 9M4.2 16.5l15.600-9"/>',hill:'<path d="m3 19 6-10 4 6 2.5-3.5L21 19z"/>',
+ list:'<path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="m3.5 6.5 1.2 1.2L6.800 5.5M3.5 12l1.2 1.2L6.800 11M3.5 17.5l1.2 1.2L6.800 16.5"/>',steps:'<path d="M4 19h4v-4h4v-4h4V7h4"/>'};
+IC.gear=gear();
+const nf=v=>v.toFixed(1).replace('.',',');
+const row=(dm,ic,t,s)=>`<button class="ckcard" data-dm="${dm}"><span class="ic">${I(ic)}</span><span class="ct"><b>${t}</b><small>${s}</small></span><span class="mute">${I(P.chev,18)}</span></button>`;
+const pen=dm=>`<button class="x" data-dm="${dm}" aria-label="Αλλαγή" style="display:grid;place-items:center">${I(P.pen,16)}</button>`;
+const stepper=(key,v)=>`<div class="row" style="gap:8px;justify-content:space-between"><button class="x" data-dm="st:${key}:-1">−</button><b class="num" style="font:700 22px var(--disp);color:var(--gold2)"><span id="st-${key}">${nf(v)}</span></b><button class="x" data-dm="st:${key}:1">+</button></div>`;
+const backHead=title=>`<div class="top"><div><button class="eyebrow row" data-dm="ms:" style="gap:4px;color:var(--gold)">${I(P.back,14)}${T('Manual')}</button><h1 style="margin-top:4px">${title}</h1></div></div>`;
+const iconBox=ic=>`<span style="width:42px;height:42px;border-radius:12px;background:rgba(217,178,95,.14);color:var(--gold);display:grid;place-items:center;flex:none">${I(ic)}</span>`;
+
+/* ---------- data: one root, several bikes. S is always the bike on screen ---------- */
+const GS_ITEMS=JSON.parse(JSON.stringify(ITEMS)),PH0=PH,CURK='gs1250.cur';
+const DM=window.DM={cur:0,pmode:'road',msec:'',job:-1,pdf:null,pz:1,page:1,vf:'Όλα',zoom:100,ptab:'info',theme:'dark'};
+const PRED={'Φρένα':r=>/brake|caliper/i.test(r.t)||r.g==='Brakes','Αλλαγή λάστιχων':r=>r.g==='Front wheel'||r.g==='Rear wheel','Λάδια μηχανής':r=>/^Oil (drain|filter)/.test(r.t)&&r.g==='Engine','Τελική μετάδοση':r=>r.g==='Final drive','Μπουζί':r=>/Spark plug|Cylinder head cover/.test(r.t),'Εξάτμιση':r=>r.g==='Exhaust','Τιμόνι, μαρσπιέ':r=>r.g==='Handlebars and controls'||r.g==='Footrests'};
+const gsStore=()=>{const tq=TQ.map((r,i)=>({id:'t'+i,g:r[0],t:r[1],v:r[2],s:r[3],o:r[2],ot:r[1],os:r[3]}));return{tq,jobs:Object.entries(PRED).map(([n,f])=>({n,ids:tq.filter(f).map(r=>r.id)})),specs:SPEC.map(r=>r.slice()),size:{F:'120/70 R19',R:'170/60 R17'}}};
+const emptyStore=()=>({tq:[],jobs:[],specs:[],size:{F:'',R:''}});
+function ensureX(b,fresh){b.id=b.id||uid();const x=b.x=b.x||{};if(!x.tpl)x.tpl=fresh||'gs';const gs=x.tpl==='gs';
+  if(!x.items){x.items=gs?JSON.parse(JSON.stringify(GS_ITEMS)):[];for(const it of x.items){const o=(b.iv||{})[it.id];if(o){if(o.km!=null)it.km=o.km;if(o.mo!=null)it.mo=o.mo}}b.iv={}}
+  if(!x.tq){const d=gs?gsStore():emptyStore();x.tq=d.tq;x.jobs=d.jobs;x.specs=d.specs;x.size=d.size}
+  if(!x.prof){x.prof=[];const seen={};for(const t of [...(b.tyres||[])].sort((a,c)=>c.d.localeCompare(a.d))){const n=[t.brand,t.model].filter(Boolean).join(' ');if(!n||seen[n])continue;
+      const pair=(b.tyres||[]).filter(u=>u.d===t.d&&u.km===t.km&&[u.brand,u.model].filter(Boolean).join(' ')===n);seen[n]=1;
+      x.prof.push({n,brand:t.brand||'',model:t.model||'',sf:x.size.F,sr:x.size.R,season:'Όλο τον χρόνο',pf:2.5,pr:gs?2.9:2.5,cost:pair.length===2?Math.round(pair.reduce((a,u)=>a+(+u.cost||0),0)*100)/100:''})}}
+  x.season=x.season||{sum:-1,win:-1,dirt:-1};x.press=x.press||{road:[2.5,gs?2.9:2.5],load:[2.5,gs?2.9:2.5],dirt:[2.5,gs?2.9:2.5]};
+  for(const k of ['labels','shorts','videos','hide'])x[k]=x[k]||[];x.desc=x.desc||{};x.lines=x.lines||{};return b}
+/* file format: the first bike also sits at the top level, so a phone still on the old version keeps working and cannot wipe the others */
+function toFile(){return Object.assign({},R.bikes[0],{v:2,updated:R.updated||0,bikes:R.bikes})}
+function fromFile(d){if(!d||!d.v)return null;let bikes;
+  if(Array.isArray(d.bikes)&&d.bikes.length){bikes=d.bikes.map(b=>Object.assign(blank(),b));const mx=Math.max(...bikes.map(b=>b.updated||0));
+    if((d.updated||0)>mx&&d.entries&&(d.entries.length||d.odo.length||d.tyres.length)&&JSON.stringify([d.bike,d.odo,d.entries,d.tyres,d.day])!==JSON.stringify([bikes[0].bike,bikes[0].odo,bikes[0].entries,bikes[0].tyres,bikes[0].day]))
+      Object.assign(bikes[0],{bike:d.bike,odo:d.odo,entries:d.entries,tyres:d.tyres,day:d.day,updated:d.updated})}
+  else{const b=Object.assign(blank(),d);delete b.notify;delete b.bikes;bikes=[b]}
+  bikes.forEach(b=>{delete b.notify;delete b.bikes;ensureX(b)});return{v:2,updated:d.updated||0,bikes}}
+let R=(()=>{try{return fromFile(JSON.parse(localStorage.getItem(LS)))}catch(e){return null}})()||{v:2,updated:0,bikes:[ensureX(Object.assign(blank(),S))]};
+function useBike(i){R.cur=Math.max(0,Math.min(R.bikes.length-1,i|0));S=R.bikes[R.cur];ensureX(S);ITEMS.splice(0,ITEMS.length,...S.x.items);PH=R.cur===0?PH0:PH0+'.'+S.id;DM.cur=R.cur;try{localStorage.setItem(CURK,R.cur)}catch(e){}}
+function adopt(root){R=root;useBike(Math.min(+localStorage.getItem(CURK)||0,R.bikes.length-1))}
+useBike(+(()=>{try{return localStorage.getItem(CURK)}catch(e){return 0}})()||0);
+persist=function(){R.bikes[R.cur]=S;S.x.items=ITEMS.slice();R.updated=Math.max(R.updated||0,...R.bikes.map(b=>b.updated||0));try{localStorage.setItem(LS,JSON.stringify(toFile()))}catch(e){}};
+const touch=()=>{S.updated=Date.now();persist();queueSync()};
+sync=async function(manual,again){
+  if(!cfg().token){if(manual)setSync('err','Fill in user, repository and token');return}
+  setSync('busy','Syncing…');
+  try{const r=await ghRead(FILE),rem=r&&r.data?fromFile(r.data):null;
+    if(rem&&(rem.updated||0)>(R.updated||0)){adopt(rem);persist();if(!$('#app').classList.contains('open')||manual)render()}
+    else if(!r||!rem||(R.updated||0)>(rem.updated||0)||JSON.stringify(r.data.notify)!==JSON.stringify(notifyInfo())){
+      if(R.updated||!r)await ghWrite(FILE,Object.assign(toFile(),{notify:notifyInfo()}),r&&r.sha,'Update from GS Log')}
+    setSync('ok','Synced '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){if(e.message==='conflict'&&!again)return sync(manual,true);setSync('err',e.message==='Failed to fetch'?'No connection. Saved on this phone.':e.message)}
+};
+cloudPull=async function(){
+  try{const snap=await cdb.doc('gs1250/state').get(),d=snap.exists?snap.data():null,rem=d?fromFile(JSON.parse(d.json)):null;
+    if(rem&&d.updated>(R.updated||0)){adopt(rem);persist();if(!$('#app').classList.contains('open'))render()}
+    else if((R.updated||0)>(d?d.updated:0))return cloudPush();
+    setSync('ok','Saved in Claude');
+  }catch(e){setSync('err','The saved data could not be reached')}
+};
+cloudPush=async function(){
+  if(pushing){pushAgain=true;return}pushing=true;setSync('busy','Saving…');
+  try{await cdb.doc('gs1250/state').set({updated:R.updated,json:JSON.stringify(toFile())});setSync('ok','Saved in Claude')}
+  catch(e){setSync('err','Not saved in Claude yet. It is kept in this browser.')}
+  pushing=false;if(pushAgain){pushAgain=false;cloudPush()}
+};
+const B=()=>S.x,X=()=>S.x;
+Object.defineProperty(window,'R',{get:()=>R,configurable:true});
+const inSheet=t=>!!t.closest('#sheet');
+const SEASONS=[['sum',P.sun,'Καλοκαίρι'],['win',P.snow,'Χειμώνας'],['dirt',P.hill,'Χώμα']];
+const isGS=()=>S.x.tpl==='gs',looksGS=()=>/\bGS\b/i.test(S.bike.name)||/bmw/i.test(S.bike.name+' '+S.bike.trim);
+const adding=()=>DM.cur>=R.bikes.length;
+function switchBike(i){i=Math.max(0,Math.min(R.bikes.length,i));undo=null;tab='home';if(i<R.bikes.length){persist();useBike(i)}else DM.cur=i;render();$('#view').scrollTop=0}
+const dots=()=>`<div class="dots" style="position:absolute;left:0;right:0;bottom:30px;justify-content:center;align-items:center">${R.bikes.map((b,i)=>`<button data-dm="bike:${i}" class="${i===DM.cur?'on':''}" aria-label="Μηχανή ${i+1}"></button>`).join('')}<button data-dm="bike:${R.bikes.length}" aria-label="Νέα μηχανή" style="background:none;width:auto;height:auto;padding:4px;color:${adding()?'var(--gold)':'var(--mute)'};font:700 16px/8px var(--disp)">+</button></div>`;
+const arrows=()=>(DM.cur>0?`<button data-dm="bike:${DM.cur-1}" aria-label="Προηγούμενη" style="position:absolute;left:2px;top:38%;padding:14px 10px;color:var(--mute)">${I(P.back,22)}</button>`:'')+(DM.cur<R.bikes.length?`<button data-dm="bike:${DM.cur+1}" aria-label="Επόμενη" style="position:absolute;right:2px;top:38%;padding:14px 10px;color:var(--mute)">${I(P.chev,22)}</button>`:'');
+
+/* ---------- render wrapper: home with several bikes ---------- */
+const _render=render;
+render=function(){
+  if(tab!=='home'&&adding())DM.cur=R.cur;
+  R.bikes[R.cur]=S;ensureX(S);ITEMS.splice(0,ITEMS.length,...S.x.items);
+  _render();
+  if(tab==='home'){
+    if(adding()){$('#view').innerHTML=`<div class="top"><div><div class="eyebrow">Νέα μηχανή</div><h1 style="margin-top:4px">Πρόσθεσε μηχανή</h1></div><button class="iconbtn" data-act="settings" aria-label="Ρυθμίσεις"><svg viewBox="0 0 24 24">${IC.gear}</svg></button></div>
+      <div class="hero" style="height:96px">${dots()}${arrows()}</div>
+      <div class="stack in" style="margin-top:-30px;position:relative"><div class="card stack">
+       <div class="g2"><label>Μάρκα<input id="nb-brand" placeholder="π.χ. Yamaha"></label><label>Μοντέλο<input id="nb-model" placeholder="π.χ. Ténéré 700"></label></div>
+       <div class="g2"><label>Χρονιά<input id="nb-year" inputmode="numeric" placeholder="2022"></label><label>Χιλιόμετρα τώρα<input id="nb-km" inputmode="numeric" placeholder="12300"></label></div>
+       <div><div class="eyebrow" style="margin-bottom:8px">Έτοιμα στοιχεία</div><div class="seg" id="nb-tpl"><button data-dm="tpl">BMW R 1250 GS</button><button class="on" data-dm="tpl">Κενό προφίλ</button></div>
+       <div class="small mute" style="margin-top:8px">Με το «BMW R 1250 GS» μπαίνουν τα διαστήματα service, οι ροπές, τα υγρά και οι οδηγοί της GS. Με το «Κενό προφίλ» τα γράφεις εσύ.</div></div>
+       <button class="btn pri wide" data-dm="bikeadd">Προσθήκη μηχανής</button></div>
+       <div class="small mute" style="text-align:center">Κάθε μηχανή έχει δικό της ιστορικό, λάστιχα, έξοδα και οδηγίες. Τη φωτογραφία τη βάζεις μετά, στο Προφίλ μηχανής.</div></div>`}
+    else{const h=$('.hero');if(!looksGS()){const s=$('.stripe');if(s)s.remove();const b=$('#boxer');if(b)b.remove()}
+      h.insertAdjacentHTML('beforeend',dots()+arrows());h.style.touchAction='pan-y'}
+  }
+  if(tab==='service'&&sub.service==='status'){const n=$$('#view .stack>.small.mute').pop();if(n)n.innerHTML=(isGS()?'Τα διαστήματα ξεκινούν από το πρόγραμμα της BMW για την R 1250 GS. ':'')+'Αλλάζουν στο γρανάζι → Διαστήματα service.';if(!ITEMS.length){const c=$('#view .stack>.card');if(c)c.outerHTML=`<div class="empty">Δεν έχεις εργασίες ακόμα.</div><button class="btn sec wide" data-dm="set:iv">${I(P.plus,18)}Πρόσθεσε εργασίες service</button>`}}
+  const mb=$('#msbar');if(mb){const on=mb.querySelector('.on');mb.scrollLeft=DM.barX||0;if(on){const l=on.offsetLeft-16,r=on.offsetLeft+on.offsetWidth+16;if(l<mb.scrollLeft)mb.scrollLeft=l;else if(r>mb.scrollLeft+mb.clientWidth)mb.scrollLeft=r-mb.clientWidth}DM.barX=mb.scrollLeft;mb.onscroll=()=>{DM.barX=mb.scrollLeft}}
+  const sc=$('.dmsc');if(sc){const th=sc.querySelectorAll('th')[+sc.dataset.col];if(th)sc.scrollLeft=Math.max(0,th.offsetLeft-112-38*2)}
+};
+let sx=null;
+const down=e=>{const h=e.target.closest&&e.target.closest('.hero');sx=h&&tab==='home'?(e.touches?e.touches[0].clientX:e.clientX):null};
+const up=e=>{if(sx==null)return;const x=e.changedTouches?e.changedTouches[0].clientX:e.clientX,dx=x-sx;sx=null;if(Math.abs(dx)>45)switchBike(DM.cur+(dx<0?1:-1))};
+document.addEventListener('touchstart',down,{passive:true});document.addEventListener('touchend',up);document.addEventListener('mousedown',down);document.addEventListener('mouseup',up);
+
+/* ---------- files kept on this phone (the manual PDF) ---------- */
+const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('gslog',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+const idbDo=(mode,fn)=>idb().then(db=>new Promise((ok,no)=>{const t=db.transaction('files',mode),q=fn(t.objectStore('files'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})).catch(()=>null);
+const idbGet=k=>idbDo('readonly',s=>s.get(k)),idbPut=(k,v)=>idbDo('readwrite',s=>s.put(v,k)),idbDel=k=>idbDo('readwrite',s=>s.delete(k));
+/* ---------- settings drop down from the top ---------- */
+document.head.insertAdjacentHTML('beforeend',`<style>.fromtop #sheet{top:0;bottom:auto;border-radius:0 0 26px 26px;border-top:0;border-bottom:1px solid var(--line);transform:translateY(-105%);max-height:88%}
+.fromtop.open #sheet{transform:none}.fromtop #sheet header{padding-top:calc(env(safe-area-inset-top) + 16px)}.fromtop #sheet header:before{display:none}.fromtop #sbody{padding-bottom:14px}
+.fromtop #sheet:after{content:"";height:4px;width:38px;border-radius:2px;background:#3a3f49;margin:0 auto 8px;flex:none}
+.hasback #sheet header{justify-content:flex-start}.hasback #stitle{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sback{width:40px;height:40px;border-radius:13px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;color:var(--text);flex:none;margin-left:-4px}#sback:active{transform:scale(.92)}#sback[hidden]{display:none}
+.x{width:44px;height:44px;border-radius:13px;font-size:22px}.line{grid-template-columns:1fr 96px 44px}
+.btn.sm{height:44px;padding:0 16px;font-size:15px;border-radius:13px}.seg button{height:44px;font-size:14.5px}.chip{padding:11px 15px;font-size:14.5px}
+.hero .dots{gap:8px}.hero .dots button{position:relative;width:22px;height:7px}.hero .dots button.on{width:32px}.hero .dots button:after{content:"";position:absolute;inset:-16px -5px}
+.szopt{min-height:52px}.ckcard{min-height:68px}#sclose{height:44px}
+html.light{--bg:#f2efe8;--panel:#ffffff;--panel2:#faf8f2;--line:#e1dccf;--text:#1b1d21;--mute:#6a707b;--gold:#a57f26;--gold2:#86661a;--ok:#1c9460;--warn:#a8740f;--bad:#cf3a30;color-scheme:light}
+html.light #app{background:radial-gradient(120% 50% at 50% -10%,#fffdf7 0%,transparent 60%)}
+html.light .btn.pri,html.light .fab{background:linear-gradient(180deg,#f6e0a6,#d9b25f);color:#221a06;box-shadow:0 6px 20px -8px #b8923a}
+html.light .odo{background:linear-gradient(100deg,#1b1d21 20%,#a57f26 40%,#1b1d21 60%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text}
+html.light .bar,html.light .ckbar{background:#e7e2d6}html.light .ring .t{stroke:#e7e2d6}html.light .c-unknown{background:#bdb7a9;stroke:#bdb7a9}
+html.light #tabs{background:rgba(255,255,255,.88);box-shadow:0 14px 34px -14px rgba(60,50,20,.35)}html.light #scrim{background:rgba(40,36,26,.42)}
+html.light #sheet header:before,html.light .fromtop #sheet:after{background:#cfc9ba}
+html.light #toast{background:#23262c;border-color:#23262c;color:#eef0f3}
+html.light .banner.warn{color:#7a5a12}html.light .banner.bad{color:#a02a22}html.light .banner.info{color:#1e4f8f}
+html.light .chip.on{color:#6f5310;background:rgba(217,178,95,.22)}html.light .dots button{background:#cfc9ba}html.light .dots button.on{background:var(--gold)}
+html.light .ckrow .bx{border-color:#c4beb0}html.light .ckrow.num .bx{background:#efeadd}html.light .ckcard .ic{background:rgba(217,178,95,.2)}
+html.light .tl:before{background:linear-gradient(var(--gold),transparent)}html.light .src.m{color:#1e4f8f}html.light .t-dealer{color:#2f6fbe}html.light .t-parts{color:#7a55c7}html.light .ckpill{color:#2f6fbe}
+html.light #fx stop,html.light #fl stop{stop-color:#f2efe8}html.light #hz stop{stop-color:#d9b25f}html.light #gd stop:first-child{stop-color:#caa24c}
+html.light .pill.ok{background:rgba(28,148,96,.13)}html.light input::placeholder,html.light textarea::placeholder{color:#a9a496}
+html.light .card,html.light .tile,html.light .ckcard{box-shadow:0 1px 2px rgba(60,50,20,.06)}
+#sclose{display:none!important}#sheet{max-height:calc(100% - 120px)}.fromtop #sheet{max-height:calc(100% - 120px)}
+#sheet header{min-height:62px;touch-action:none}#stitle{flex:1;min-width:0}
+#dmconf{position:absolute;left:16px;right:16px;z-index:30;background:var(--panel2);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 18px 40px -12px #000;display:none}
+#dmconf.on{display:block}#dmconf b{display:block;margin-bottom:12px;font-weight:600}
+.sched i.sd-g{background:var(--ok)}.sched i.sd-y{background:var(--warn)}.sched i.sd-r{background:var(--bad)}.sched i.sd-n{background:#4a505b}.sched i.sd-o{background:none;box-shadow:inset 0 0 0 1.6px #6a707b}
+.sched i{width:11px;height:11px;flex:none}
+.dmsc{margin:0 -16px;-webkit-overflow-scrolling:touch}.dmsc table{border-collapse:separate;border-spacing:0}.dmsc td,.dmsc th{min-width:38px}
+.dmsc td:first-child,.dmsc th:first-child{position:sticky;left:0;z-index:2;background:var(--panel2);min-width:112px;max-width:112px;width:112px;padding-left:16px;box-shadow:6px 0 8px -6px rgba(0,0,0,.45)}
+.dmsc td:last-child,.dmsc th:last-child{position:sticky;right:0;z-index:2;background:var(--panel2);min-width:70px;width:70px;padding-right:14px;text-align:right;box-shadow:-6px 0 8px -6px rgba(0,0,0,.45)}
+.dmsc td.tm .row{justify-content:flex-end!important}html.light .dmsc td:first-child,html.light .dmsc th:first-child{box-shadow:6px 0 8px -6px rgba(60,50,20,.25)}html.light .dmsc td:last-child,html.light .dmsc th:last-child{box-shadow:-6px 0 8px -6px rgba(60,50,20,.25)}html.light .sched i.sd-n{background:#bdb7a9}html.light .sched i.sd-o{box-shadow:inset 0 0 0 1.6px #a9a496}
+#msbar{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:8px 16px;scrollbar-width:none;position:sticky;top:calc(-1 * (env(safe-area-inset-top) + 14px));z-index:3;background:var(--bg);box-shadow:0 8px 10px -8px rgba(0,0,0,.5)}#msbar::-webkit-scrollbar{display:none}#msbar .chip{flex:none}
+.szopt{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 16px;border-top:1px solid var(--line);text-align:left;color:var(--text)}</style>`);
+$('#stitle').insertAdjacentHTML('beforebegin',`<button id="sback" aria-label="Πίσω" hidden>${I(P.back,20)}</button>`);
+const mq=window.matchMedia?matchMedia('(prefers-color-scheme: light)'):null;
+function applyTheme(){let t=DM.theme;if(t==='auto')t=mq&&mq.matches?'light':'dark';document.documentElement.classList.toggle('light',t==='light');const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f2efe8':'#0a0b0d'}
+try{DM.theme=localStorage.getItem('gs1250.theme')||'dark'}catch(e){DM.theme='dark'}applyTheme();if(mq&&mq.addEventListener)mq.addEventListener('change',applyTheme);
+$('#app').insertAdjacentHTML('beforeend','<div id="dmconf"><b id="dmc-t"></b><div class="g2"><button class="btn sec" id="dmc-no">Άκυρο</button><button class="btn dan" id="dmc-yes"></button></div></div>');
+let dirty=false,pend=null;
+const conf=on=>{const c=$('#dmconf');c.classList.toggle('on',on);if(on){const top=$('#app').classList.contains('fromtop');c.style.top=top?'auto':'calc(env(safe-area-inset-top) + 22px)';c.style.bottom=top?'calc(env(safe-area-inset-bottom) + 26px)':'auto'}};
+const ask=(txt,yes,fn)=>{$('#dmc-t').textContent=txt;$('#dmc-yes').textContent=yes;pend=fn;conf(true)};
+const guard=fn=>{if(!dirty)return fn();ask('Να χαθούν οι αλλαγές που δεν αποθήκευσες;','Να χαθούν',fn)};
+$('#dmc-no').onclick=()=>{pend=null;conf(false)};$('#dmc-yes').onclick=()=>{const f=pend;pend=null;dirty=false;conf(false);if(f)f()};
+const _close=closeSheet;closeSheet=function(){dirty=false;conf(false);_close()};
+$('#scrim').onclick=()=>guard(closeSheet);
+let hy=null;const hd=e=>{hy=e.target.closest&&e.target.closest('#sheet header')&&!e.target.closest('button')?(e.touches?e.touches[0].clientY:e.clientY):null};
+const hu=e=>{if(hy==null)return;const y=e.changedTouches?e.changedTouches[0].clientY:e.clientY,dy=y-hy;hy=null;const top=$('#app').classList.contains('fromtop');if(top?dy<-40:dy>40)guard(closeSheet)};
+document.addEventListener('touchstart',hd,{passive:true});document.addEventListener('touchend',hu);document.addEventListener('mousedown',hd);document.addEventListener('mouseup',hu);
+const _sheet=sheet;let TOP=false,BACK=null;
+sheet=function(t,h){const a=$('#app'),s=$('#sheet');if(a.classList.contains('fromtop')!==TOP){if(!a.classList.contains('open')){s.style.transition='none';a.classList.toggle('fromtop',TOP);s.offsetHeight;s.style.transition=''}else a.classList.toggle('fromtop',TOP)}dirty=false;conf(false);_sheet(t,h);const k=$('#sback');k.removeAttribute('data-act');k.removeAttribute('data-dm');if(BACK){k.setAttribute(BACK[0],BACK[1]);k.hidden=false}else k.hidden=true;a.classList.toggle('hasback',!!BACK);TOP=false;BACK=null};
+const tsheet=(t,h,bk)=>{TOP=true;BACK=bk===undefined?['data-act','settings']:bk;sheet(t,h)};
+const backSet='';
+/* ---------- settings in categories ---------- */
+fSettings=function(){tsheet('Settings',`<div class="cklist">
+  ${row('set:profile',P.idc,'Προφίλ μηχανής',esc(S.bike.name)+' · στοιχεία, υγρά και προδιαγραφές, φωτογραφία')}
+  ${row('set:iv',P.clock,'Διαστήματα service','Κάθε πόσα km και μήνες, για κάθε εργασία')}
+  ${row('set:pdf',P.doc,'Αναφορά PDF','Ανοίγει εδώ · zoom, αποθήκευση, κοινοποίηση')}
+  ${row('set:backup',P.cloud,'Αντίγραφο ασφαλείας','GitHub sync'+(cfg().token?' ενεργό':'')+' · αρχείο στη συσκευή')}
+  ${row('set:look',P.sun,'Εμφάνιση',{dark:'Σκούρο',light:'Ανοιχτό',auto:'Αυτόματο, όπως το τηλέφωνο'}[DM.theme])}
+  ${row('set:lang',P.globe,'Γλώσσα και ειδοποιήσεις',(LANG==='el'?'Ελληνικά':'English')+' · υπενθύμιση κάθε μήνα')}
+  </div><div class="small mute" style="text-align:center;margin-top:6px">GS Log · Version ${VERSION}</div>`,null)};
+function fProfile(){const b=S.bike,sp=B().specs;
+  const tabs=backSet+`<div class="seg"><button class="${DM.ptab==='info'?'on':''}" data-dm="ptab:info">Στοιχεία</button><button class="${DM.ptab==='spec'?'on':''}" data-dm="ptab:spec">Υγρά & τεχνικά</button><button class="${DM.ptab==='tq'?'on':''}" data-dm="ptab:tq">Ροπές</button></div>`;if(DM.ptab==='tq')return tsheet('Προφίλ μηχανής',tabs+torqueBody());
+  tsheet('Προφίλ μηχανής',tabs+(DM.ptab==='info'?`<div class="g2"><label>Όνομα<input id="b-name" value="${esc(b.name)}"></label><label>Χρονιά<input id="b-year" inputmode="numeric" value="${esc(b.year)}"></label></div>
+    <label>Περιγραφή<input id="b-trim" value="${esc(b.trim)}" placeholder="π.χ. Η καλύτερη"></label>
+    <div class="g2"><label>Πινακίδα<input id="b-plate" value="${esc(b.plate)}"></label><label>Πρώτη άδεια<input id="b-reg" type="date" value="${esc(b.reg)}"></label></div>
+    <label>Αριθμός πλαισίου (VIN)<input id="b-vin" value="${esc(b.vin)}"></label>
+    <div class="g2"><label>Αγοράστηκε<input id="b-pd" type="date" value="${esc((b.purchase||{}).d||'')}"></label><label>Τιμή (€)<input id="b-pp" inputmode="decimal" value="${(b.purchase||{}).price??''}"></label></div>
+    <label>Χιλιόμετρα στην αγορά<input id="b-pk" inputmode="numeric" value="${(b.purchase||{}).km??''}"></label><input type="hidden" id="b-manual" value="${esc(b.manual||'')}">
+    <button class="btn pri wide" data-save="bike">Αποθήκευση</button>
+    <div class="g2"><button class="btn sec" data-act="photo">Φωτογραφία</button>${localStorage.getItem(PH)?'<button class="btn sec" data-act="nophoto">Χωρίς φωτογραφία</button>':'<span></span>'}</div>
+    <div class="small mute">Οι τρεις γραμμές και ο κινητήρας boxer φαίνονται μόνο αν το όνομα ή η περιγραφή γράφει BMW ή GS.</div>
+    ${R.bikes.length>1?'<button class="btn dan wide" data-dm="bikedel">Διαγραφή αυτής της μηχανής</button>':''}`
+   :`<div class="banner info small">${isGS()?'Έτοιμα στοιχεία για BMW R 1250 GS. Άλλαξε ή πρόσθεσε ό,τι θέλεις.':'Κενό προφίλ: γράψε τα υγρά και τις προδιαγραφές αυτής της μηχανής.'}</div>
+    ${sp.length?`<div><table>${sp.map((r,i)=>`<tr><td class="mute" style="width:31%">${esc(T(r[0]))}</td><td>${esc(T(r[1]))}${r[2]==='o'?' '+srcTag('o'):''}</td><td style="width:50px;padding-right:0">${pen('spec:'+i)}</td></tr>`).join('')}</table></div>`:'<div class="empty">Καμία γραμμή ακόμα.</div>'}
+    <button class="btn sec wide" data-dm="spec:-1">${I(P.plus,18)}Προσθήκη γραμμής</button>${isGS()?'<button class="btn sec wide" data-dm="specreset">Επαναφορά στα στοιχεία της GS 1250</button>':''}`))}
+function fSpec(i){const r=i<0?['','']:B().specs[i];tsheet(i<0?'Νέα γραμμή':'Αλλαγή γραμμής',`<label>Τι είναι<input id="sp-k" placeholder="π.χ. Λάδι πιρουνιού" value="${esc(T(r[0]))}"></label><label>Τιμή<textarea id="sp-v" rows="3">${esc(T(r[1]))}</textarea></label>
+  <button class="btn pri wide" data-dm="specsave:${i}">Αποθήκευση</button>${i>=0?`<button class="btn dan wide" data-dm="specdel:${i}">Διαγραφή γραμμής</button>`:''}`,['data-dm','set:profile'])}
+const ivTxt=v=>[v.km?km(v.km)+' km':'',v.mo?v.mo+' μήν.':''].filter(Boolean).join(' · ')||'–';
+function fIv(){tsheet('Διαστήματα service',`<div>${ITEMS.map((it,i)=>`<button class="row" data-dm="ived:${i}" style="width:100%;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);text-align:left;color:var(--text);min-height:54px"><span class="grow" style="font-size:15px;line-height:1.25">${esc(T(it.n))}</span><span class="num small" style="color:var(--gold2);white-space:nowrap;font-weight:600">${ivTxt(iv(it))}</span><span class="x" style="display:grid;place-items:center;flex:none">${I(P.pen,16)}</span></button>`).join('')}</div>
+  <button class="btn sec wide" data-dm="ived:-1">${I(P.plus,18)}Προσθήκη εργασίας</button><div class="small mute">Ό,τι έρθει πρώτο, χιλιόμετρα ή μήνες. Το πρόγραμμα συντήρησης στις Οδηγίες βγαίνει από αυτή τη λίστα.</div>`)}
+function fIvEdit(i){const it=i<0?{n:'',km:0,mo:0}:ITEMS[i],v=i<0?it:iv(it);tsheet(i<0?'Νέα εργασία':'Αλλαγή εργασίας',`<label>Όνομα<input id="iv-n" value="${esc(T(it.n))}" placeholder="π.χ. Υγρό ψυγείου"></label>
+  <div class="g2"><label>Κάθε πόσα km<input id="iv-k" inputmode="numeric" value="${v.km||''}" placeholder="–"></label><label>Κάθε πόσους μήνες<input id="iv-m" inputmode="numeric" value="${v.mo||''}" placeholder="–"></label></div>
+  <div class="small mute">Άφησε κενό ό,τι δεν ισχύει.</div><button class="btn pri wide" data-dm="ivsave:${i}">Αποθήκευση</button>${i>=0?`<button class="btn dan wide" data-dm="ivdel:${i}">Διαγραφή εργασίας</button>`:''}`,['data-dm','set:iv'])}
+function dmSched(){const cur=curKm(),col=Math.max(1,Math.ceil((cur||1)/10000)),N=Math.max(10,col+5),C=Array.from({length:N},(_,i)=>i+1);
+  const dot=(c,t)=>`<i class="sd-${c}" title="${t}"></i>`,LG=[['g','Έγινε'],['y','Πλησιάζει'],['r','Εκπρόθεσμο'],['o','Δεν ήρθε ακόμα'],['n','Χωρίς καταγραφή']];
+  const rows=ITEMS.map(it=>{const v=iv(it),st=stat(it).state,E=S.entries.filter(e=>e.km!=null&&((e.tasks||[]).includes(it.id)||(it.id==='aircheck'&&(e.tasks||[]).includes('air'))));
+    const occ=[];if(v.km>0)for(let t=v.km;t<=N*10000;t+=v.km)occ.push(t);
+    const done=t=>E.some(e=>e.km>t-v.km/2&&e.km<=t+v.km/2),past=occ.filter(t=>t<=cur),lastPast=past[past.length-1],firstFut=occ.find(t=>t>cur);
+    const cls=t=>done(t)?'g':t<=cur?(t===lastPast&&st==='due'?'r':'n'):(t===firstFut&&st==='due'&&(lastPast==null||done(lastPast))?'r':t===firstFut&&st==='soon'?'y':'o');
+    const tc={ok:'g',soon:'y',due:'r',unknown:'n'}[st];
+    return `<tr><td>${esc(T(it.n))}</td>${C.map(i=>{const t=occ.filter(x=>x>(i-1)*10000&&x<=i*10000).pop(),inCol=E.some(e=>e.km>(i-1)*10000&&e.km<=i*10000);let d=t?dot(cls(t),km(t)+' km'):'';if(!v.km)d=inCol?dot('g',''):i===col&&st==='due'?dot('r',''):i===col&&st==='soon'?dot('y',''):i===col&&st==='unknown'?dot('n',''):'';return `<td class="${i===col?'now':''}">${d}</td>`}).join('')}<td class="tm">${v.mo?`<span class="row" style="gap:6px;justify-content:center">${v.mo} μήν.</span>`:''}</td></tr>`}).join('');
+  if(!ITEMS.length)return `<div class="empty">Δεν έχεις εργασίες ακόμα.</div><button class="btn sec wide" data-dm="set:iv">${I(P.plus,18)}Πρόσθεσε εργασίες service</button>`;
+  return `<div class="sched dmsc" data-col="${col}"><table style="min-width:${112+N*38+70}px"><tr><th></th>${C.map(i=>`<th class="${i===col?'now':''}">${i*10}k</th>`).join('')}<th>Χρόνος</th></tr>${rows}</table></div>
+  <div class="row" style="flex-wrap:wrap;gap:6px 14px;margin-top:12px">${LG.map(l=>`<span class="row small mute sched" style="gap:6px;overflow:visible">${dot(l[0],'')}${l[1]}</span>`).join('')}</div>
+  <div class="row between" style="margin-top:10px"><span class="small mute">Ό,τι έρθει πρώτο, km ή χρόνος. Χρυσή στήλη: ${km(cur)} km.</span><button class="btn sm sec" data-dm="set:iv" style="flex:none">${I(P.pen,16)}Αλλαγή</button></div>`}
+let pdfBlob=null;
+function fPdf(){pdfBlob=makeReport();const pg=window._pages||[];tsheet('Αναφορά PDF',backSet+`<div class="row between"><div class="row" style="gap:8px"><button class="x" data-dm="zoom:-25">−</button><b class="num" id="zv" style="min-width:52px;text-align:center">${DM.zoom}%</b><button class="x" data-dm="zoom:25">+</button></div><span class="small mute num">${pg.length} σελίδες</span></div>
+  <div id="pdfbox" style="background:#0a0b0d;border:1px solid var(--line);border-radius:14px;padding:10px;height:50vh;overflow:auto;-webkit-overflow-scrolling:touch"><div id="pdfin" style="width:${DM.zoom}%">${pg.map(u=>`<img src="${u}" alt="" style="width:100%;display:block;border-radius:4px;margin-bottom:10px">`).join('')}</div></div>
+  <button class="btn pri wide" data-dm="pdfsave">${I(P.share,18)}Αποθήκευση ή κοινοποίηση</button>`);$('#sbody').style.gap='12px'}
+
+/* ---------- tyres ---------- */
+const _vTyres=vTyres,_fTyre=fTyre;
+vTyres=function(){const tmp=document.createElement('div');tmp.innerHTML=_vTyres();const st=tmp.querySelector('.stack'),g2=st.querySelector('.g2'),pc=g2.nextElementSibling;const p=S.x.press[DM.pmode];
+  const onName=(()=>{const t=[...S.tyres].sort((a,b)=>b.d.localeCompare(a.d)||b.km-a.km)[0];return t?[t.brand,t.model].filter(Boolean).join(' '):''})();
+  pc.outerHTML=`<div class="card stack"><div class="row between"><span class="eyebrow">Πιέσεις, κρύα</span><span class="small mute">${isGS()?'BMW: 2,5 / 2,9 bar':''}</span></div>
+    <div class="seg">${[['road','Δρόμος'],['load','Με φορτίο'],['dirt','Χώμα']].map(m=>`<button class="${DM.pmode===m[0]?'on':''}" data-dm="pm:${m[0]}">${m[1]}</button>`).join('')}</div>
+    <div class="g2"><div><div class="small mute" style="margin-bottom:6px">Μπροστά · bar</div>${stepper('p0',p[0])}</div><div><div class="small mute" style="margin-bottom:6px">Πίσω · bar</div>${stepper('p1',p[1])}</div></div></div>
+   <div class="row between" style="margin-top:6px"><h3>Προφίλ λάστιχων</h3><button class="btn sm sec" data-dm="prof:-1">${I(P.plus,16)}Νέο προφίλ</button></div>
+   <div class="card">${S.x.prof.map((f,i)=>`<button class="item" data-dm="prof:${i}"><div class="row between"><h3>${esc(f.n)}</h3>${f.n===onName?'<span class="pill ok">Πάνω στη μηχανή</span>':`<span class="mute">${I(P.chev,18)}</span>`}</div>
+     <div class="small mute" style="margin-top:4px">${esc(f.sf)} · ${esc(f.sr)} · ${nf(f.pf)} / ${nf(f.pr)} bar</div>
+     <div class="row between" style="margin-top:8px"><span class="chip" style="padding:5px 11px;font-size:12.5px">${esc(f.season)}</span><span class="num gold">${f.cost?eur(f.cost)+' το σετ':''}</span></div></button>`).join('')||'<div class="empty">Κανένα προφίλ ακόμα.</div>'}</div>
+   <div class="row between" style="margin-top:6px"><h3>Εποχές</h3><span class="eyebrow">Για προχωρημένους</span></div>
+   <div class="card">${SEASONS.map(s=>{const f=S.x.prof[S.x.season[s[0]]],now=s[0]===([11,0,1,2].includes(new Date().getMonth())?'win':[5,6,7,8].includes(new Date().getMonth())?'sum':'');return `<button class="item" data-dm="season:${s[0]}"><div class="row"><span style="color:var(--gold)">${I(s[1],22)}</span><div class="grow"><div class="row between"><h3>${s[2]}</h3>${now&&f?'<span class="pill soon">Τώρα</span>':''}</div>
+     <div class="small mute" style="margin-top:2px">${f?esc(f.n)+' · '+nf(f.pf)+' / '+nf(f.pr)+' bar':'Διάλεξε λάστιχο και πιέσεις'}</div></div><span class="mute">${I(P.chev,18)}</span></div></button>`}).join('')}</div>`;
+  return tmp.innerHTML};
+const SZ={F:['110/80 R19','120/70 R17','90/90 R21'],R:['150/70 R17','150/70 R18','180/55 R17']},SZW=[80,90,100,110,120,130,140,150,160,170,180,190,200],SZP=[50,55,60,65,70,80,90,100],SZR=[14,15,16,17,18,19,21];
+const szInit=(f,r)=>{DM.sz={F:{v:f||'',open:false,other:false},R:{v:r||'',open:false,other:false}}};
+function szHTML(which){return ['F','R'].filter(p=>which==='B'||which===p).map(p=>{const z=DM.sz[p],own=B().size[p],opts=[...new Set([own,...SZ[p]].filter(Boolean))];let inner='';
+  if(z.open&&!z.other)inner=opts.map(o=>`<button class="szopt" data-dm="szset:${p}:${o}"><span>${o}${o===own?' <span class="small mute">· της μηχανής</span>':''}</span>${o===z.v?`<span class="gold">${I('<path d="m5 12.5 4.5 4.5L19 7.5"/>',18)}</span>`:''}</button>`).join('')+`<button class="szopt" data-dm="szother:${p}"><span>Άλλη διάσταση…</span><span class="mute">${I(P.chev,16)}</span></button>`;
+  if(z.open&&z.other){const m=/(\d+)\/(\d+) R(\d+)/.exec(z.v)||[0,120,70,17];const sel=(k,l,L,cur)=>`<label>${l}<select data-szs="${p}:${k}">${L.map(x=>`<option ${x==cur?'selected':''}>${x}</option>`).join('')}</select></label>`;
+    inner=`<div style="border-top:1px solid var(--line);padding:14px 16px"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">${sel('w','Πλάτος',SZW,m[1])}${sel('p','Προφίλ',SZP,m[2])}${sel('r','Ζάντα',SZR,m[3])}</div><div class="row between" style="margin-top:12px"><button class="btn sm sec" data-dm="szlist:${p}">Πίσω στη λίστα</button><button class="btn sm pri" data-dm="szok:${p}">Έτοιμο</button></div></div>`}
+  return `<div class="card" style="padding:0"><button class="row between" data-dm="szopen:${p}" style="width:100%;padding:14px 16px;text-align:left"><div><div class="eyebrow">${p==='F'?'Μπροστά':'Πίσω'}</div><div style="margin-top:4px;font-weight:600;${z.v?'':'color:var(--gold)'}">${z.v||'Διάλεξε διάσταση'}</div></div><span class="mute">${I(z.open?'<path d="m5 9 7 7 7-7"/>':P.chev,18)}</span></button>${inner}</div>`}).join('')}
+const szDraw=()=>{const b=$('#szbox');if(b)b.innerHTML=szHTML(b.dataset.w)};
+const szOther=p=>{const g=k=>($(`[data-szs="${p}:${k}"]`)||{}).value;if(g('w'))DM.sz[p].v=g('w')+'/'+g('p')+' R'+g('r')};
+const curTyre=p=>[...S.tyres].filter(t=>t.pos===p).sort((a,b)=>b.d.localeCompare(a.d)||b.km-a.km)[0];
+const stepBar=n=>`<div class="row" style="gap:8px">${['Τελικά χιλιόμετρα','Νέα λάστιχα'].map((t,i)=>`<div class="grow"><div style="height:4px;border-radius:2px;background:${i<=n?'var(--gold)':'var(--line)'}"></div><div class="small ${i===n?'gold':'mute'}" style="margin-top:6px;font-weight:600">${i+1} · ${t}</div></div>`).join('')}</div>`;
+function oldHTML(){const c=DM.tc,rows=['F','R'].filter(p=>c.which==='B'||c.which===p).map(p=>{const t=curTyre(p),nm=p==='F'?'Μπροστά':'Πίσω';if(!t)return `<div class="item"><h3>${nm}</h3><div class="small mute" style="margin-top:4px">Δεν υπάρχει παλιό λάστιχο</div></div>`;
+   const done=(c.km||0)-t.km;return `<div class="item"><div class="row between"><h3>${nm} · ${esc([t.brand,t.model].filter(Boolean).join(' ')||'Λάστιχο')}</h3><span class="pill unknown">Βγαίνει</span></div>
+    <div class="row between" style="margin-top:8px"><span class="num"><b style="font:700 20px var(--disp)">${done>=0?km(done):'–'}</b> <span class="mute small">km έκανε</span></span><span class="num gold">${t.cost?eur(t.cost):''}${t.cost&&done>0?' · '+(t.cost/done*100).toFixed(1).replace('.',',')+' c/km':''}</span></div></div>`}).join('');return `<div class="card">${rows}</div>`}
+function fTC(){const c=DM.tc;
+  if(c.step===0)return sheet('Αλλαγή λάστιχων',`${stepBar(0)}
+   <div class="g2"><label>Τελικά χιλιόμετρα<input id="tc-km" inputmode="numeric" value="${c.km||''}" style="border-color:var(--gold)"></label><label>Ημερομηνία<input id="tc-d" type="date" value="${c.d}"></label></div>
+   <div class="small mute">Τα χιλιόμετρα της μηχανής τη μέρα που βγαίνουν τα παλιά λάστιχα.</div>
+   <div class="seg">${[['F','Μόνο μπροστά'],['R','Μόνο πίσω'],['B','Και τα δύο']].map(x=>`<button class="${c.which===x[0]?'on':''}" data-dm="tcw:${x[0]}">${x[1]}</button>`).join('')}</div>
+   <div><div class="eyebrow" style="margin-bottom:8px">Τα παλιά λάστιχα</div><div id="tc-old">${oldHTML()}</div></div>
+   <button class="btn pri wide" data-dm="tcnext">Συνέχεια: Νέα λάστιχα</button>`);
+  BACK=['data-dm','tcback'];sheet('Νέα λάστιχα',`${stepBar(1)}<div id="szbox" data-w="${c.which}" class="stack">${szHTML(c.which)}</div>
+   <div class="g2"><label>Μάρκα<input id="f-brand" placeholder="π.χ. Metzeler" value="${esc(c.brand||'')}"></label><label>Μοντέλο<input id="f-model" placeholder="π.χ. Tourance Next 2" value="${esc(c.model||'')}"></label></div>
+   ${S.x.prof.length?`<div><div class="eyebrow" style="margin-bottom:8px">Ή γρήγορα από προφίλ</div><div class="chips">${S.x.prof.map((p,i)=>`<button class="chip" data-dm="tcp:${i}">${esc(p.n)}</button>`).join('')}</div></div>`:''}
+   <label>Κόστος με τοποθέτηση (€)${c.which==='B'?', και τα δύο':''}<input id="f-cost" inputmode="decimal" value="${c.cost??''}"></label>
+   <button class="btn pri wide" data-dm="tcsave">Αποθήκευση</button>`)}
+fTyre=function(id){if(id)return _fTyre(id);DM.tc={step:0,which:'B',km:curKm()||'',d:iso()};szInit(B().size.F,B().size.R);fTC()};
+function fProf(i){const f=i<0?{n:'',brand:'',model:'',sf:B().size.F,sr:B().size.R,season:'Όλο τον χρόνο',pf:2.5,pr:2.9,cost:''}:S.x.prof[i];DM.edit=JSON.parse(JSON.stringify(f));
+  sheet('Προφίλ λάστιχων',`<label>Όνομα προφίλ<input id="pf-n" value="${esc(f.n)}" placeholder="π.χ. Metzeler Tourance Next 2"></label>
+  <div class="g2"><label>Μάρκα<input id="pf-b" value="${esc(f.brand)}"></label><label>Μοντέλο<input id="pf-m" value="${esc(f.model)}"></label></div>
+  <div id="szbox" data-w="B" class="stack">${(szInit(f.sf,f.sr),szHTML('B'))}</div>
+  <div><div class="eyebrow" style="margin-bottom:8px">Εποχή</div><div class="chips" id="pf-se">${['Καλοκαίρι','Χειμώνας','Όλο τον χρόνο','Χώμα'].map(s=>`<button class="chip ${s===f.season?'on':''}" data-dm="one">${s}</button>`).join('')}</div></div>
+  <div><div class="eyebrow" style="margin-bottom:8px">Πιέσεις που προτιμώ, κρύα</div><div class="g2"><div><div class="small mute" style="margin-bottom:6px">Μπροστά · bar</div>${stepper('ef',f.pf)}</div><div><div class="small mute" style="margin-bottom:6px">Πίσω · bar</div>${stepper('er',f.pr)}</div></div></div>
+  <label>Συνηθισμένο κόστος σετ με τοποθέτηση (€)<input id="pf-c" inputmode="decimal" value="${f.cost}"></label>
+  <button class="btn pri wide" data-dm="profsave:${i}">Αποθήκευση</button>${i>=0?`<button class="btn dan wide" data-dm="profdel:${i}">Διαγραφή προφίλ</button>`:''}`)}
+function fSeason(k){const s=SEASONS.find(x=>x[0]===k);sheet(s[2],`<div><div class="eyebrow" style="margin-bottom:8px">Ποιο λάστιχο προτιμώ</div><div class="chips">${S.x.prof.map((p,i)=>`<button class="chip ${S.x.season[k]===i?'on':''}" data-dm="seaset:${k}:${i}">${esc(p.n)}</button>`).join('')}<button class="chip ${S.x.season[k]<0?'on':''}" data-dm="seaset:${k}:-1">Κανένα</button></div></div>
+  <div class="small mute">Οι πιέσεις έρχονται από το προφίλ του λάστιχου. Όταν αλλάζει η εποχή, η εφαρμογή σου θυμίζει ποιο λάστιχο και ποιες πιέσεις προτιμάς.</div>`)}
+
+/* ---------- service item text, own work labels ---------- */
+const _fItem=fItem,_fEntry=fEntry;
+function linesHTML(id){return (S.x.lines[id]||[]).map((t,i)=>`<div class="line" style="grid-template-columns:1fr 44px"><input data-dl="${id}:${i}" value="${esc(t)}" placeholder="Γράψε δική σου γραμμή" style="font-size:14.5px"><button class="x" data-dm="dlrm:${id}:${i}">×</button></div>`).join('')}
+fItem=function(id){_fItem(id);const it=ITEMS.find(i=>i.id===id),d=[...$$('#sbody>.small.mute')].pop();if(!d)return;
+  d.outerHTML=`<div><div class="row between" style="margin-bottom:8px"><span class="eyebrow">Περιγραφή</span><span class="small gold">${I(P.pen,14)}</span></div>
+   <textarea data-desc="${id}" rows="3" style="font-size:14.5px;line-height:1.4">${esc(S.x.desc[id]??T(it.d))}</textarea>
+   <div class="stack" id="dlines" style="gap:8px;margin-top:8px">${linesHTML(id)}</div>
+   <button class="btn sm sec" style="margin-top:10px" data-dm="dladd:${id}">${I(P.plus,16)}Προσθήκη γραμμής</button></div>`};
+const labChips=()=>S.x.labels.map(l=>`<button class="chip dmlab" data-dm="lab" style="border-style:dashed">${esc(l)}</button>`).join('');
+fEntry=function(id,pre){_fEntry(id,pre);const t=$('#f-tasks');if(!t)return;
+  t.insertAdjacentHTML('afterend',`<div class="chips" id="labs" style="margin-top:8px">${labChips()}</div><div class="line" style="grid-template-columns:1fr auto;margin-top:10px"><input id="lab-new" placeholder="Γράψε δική σου εργασία"><button class="btn sm sec" data-dm="labadd">Προσθήκη</button></div>
+   <div class="small mute" style="margin-top:8px">Οι δικές σου ετικέτες (διακεκομμένες) μένουν για την επόμενη φορά και γράφονται στο ιστορικό.</div>
+   ${S.x.jobs.length?`<div style="margin-top:14px"><div class="eyebrow" style="margin-bottom:8px">Ροπές για τη δουλειά</div><div class="chips">${S.x.jobs.map((j,i)=>`<button class="chip" data-dm="ejob:${i}">${esc(j.n)}</button>`).join('')}</div><div id="etq" style="margin-top:10px"></div></div>`:''}`)};
+
+/* ---------- manual with its own menu ---------- */
+const _vManual=vManual;
+const ytId=u=>{const m=/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{6,})/.exec(u||'');return m?m[1]:''};
+const SEC=[['','Πρόγραμμα'],['checks','Λίστες'],['guides','Οδηγοί'],['torques','Ροπές'],['mymanual','Manual μου'],['videos','Βίντεο'],['fuses','Ασφάλειες'],['tools','Εργαλεία']];
+function torqueBody(){const st=B(),J=st.jobs;if(DM.job>=J.length)DM.job=-1;const R=st.tq.filter(r=>DM.job<0||J[DM.job].ids.includes(r.id));
+  return `<div><div class="eyebrow" style="margin-bottom:8px">Τι δουλειά κάνεις;</div><div class="chips"><button class="chip ${DM.job<0?'on':''}" data-dm="job:-1">Όλες</button>${J.map((j,i)=>`<button class="chip ${i===DM.job?'on':''}" data-dm="job:${i}">${esc(j.n)}</button>`).join('')}<button class="chip" data-dm="jobs" style="border-style:dashed;color:var(--gold);display:inline-flex;gap:6px;align-items:center">${I(P.pen,14)}Δουλειές</button></div></div>
+   ${R.length?`<div class="card"><table><tr><th colspan="3">${DM.job<0?'Όλες':esc(J[DM.job].n)} · ${R.length} ροπές</th></tr>${R.map(r=>`<tr><td>${esc(T(r.t))}<div>${r.s==='u'?'<span class="src m">Δική μου</span>':srcTag(r.s)}</div></td><td class="v">${esc(r.v)}</td><td style="width:50px;padding-right:0">${pen('tq:'+r.id)}</td></tr>`).join('')}</table></div>`:'<div class="empty">Καμία ροπή εδώ ακόμα.</div>'}
+   <button class="btn sec wide" data-dm="tq:new">${I(P.plus,18)}Προσθήκη ροπής</button>`}
+function fJobs(){const J=B().jobs;BACK=['data-dm','jobsdone'];TOP=DM.tqFrom==='profile';sheet('Δουλειές',`<div class="small mute">Άλλαξε το όνομα, σβήσε ή πρόσθεσε δική σου δουλειά.</div>
+  <div class="stack" style="gap:8px">${J.map((j,i)=>`<div class="line" style="grid-template-columns:1fr 44px"><input data-jn="${i}" value="${esc(j.n)}"><button class="x" data-dm="jobdel:${i}">×</button></div>`).join('')}</div>
+  <div class="line" style="grid-template-columns:1fr auto"><input id="job-new" placeholder="Νέα δουλειά, π.χ. Αλυσίδα"><button class="btn sm sec" data-dm="jobadd">Προσθήκη</button></div>
+  <button class="btn pri wide" data-dm="jobsdone">Έτοιμο</button>`)}
+const backTq=()=>{if(DM.tqFrom==='profile'){DM.ptab='tq';fProfile()}else{closeSheet();render()}};
+const tile=(sec,ic,t,s)=>`<button class="tile" data-dm="ms:${sec}" style="text-align:left;display:flex;gap:10px;align-items:center;color:var(--text)"><span style="width:38px;height:38px;border-radius:11px;background:rgba(217,178,95,.14);color:var(--gold);display:grid;place-items:center;flex:none">${I(ic)}</span><span style="min-width:0"><b style="font:600 14.5px/1.2 var(--font)">${t}</b><span class="small mute" style="display:block;font-size:12px">${s}</span></span></button>`;
+const thumb=(w,h)=>`<div style="width:${w};aspect-ratio:16/9;border-radius:12px;background:radial-gradient(120% 90% at 50% 20%,#262a31,#0e0f12);border:1px solid var(--line);display:grid;place-items:center;flex:none"><span style="width:${h}px;height:${h}px;border-radius:50%;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#221a06;display:grid;place-items:center"><svg viewBox="0 0 24 24" style="width:${h*.5}px;height:${h*.5}px;fill:currentColor;position:static"><path d="M8.5 5.5v13l10.5-6.5z"/></svg></span></div>`;
+function origPart(n){const tmp=document.createElement('div');tmp.innerHTML=_vManual();const hs=[...tmp.querySelectorAll('#mres>h3')];const h=hs[n];return h?h.nextElementSibling.outerHTML:''}
+vManual=function(){
+  if(q&&isGS())return _vManual();if(S.x.hide.includes(DM.msec)||(!isGS()&&['checks','guides','fuses','tools'].includes(DM.msec)))DM.msec='';const s=DM.msec,gs=isGS();
+  const search=`<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search: oil, 60 Nm, frena, fuse" value="" autocomplete="off"></div>`;
+  if(S.x.hide.includes(DM.msec))DM.msec='';
+  const GSO=['checks','guides','fuses','tools'];
+  const bar=`<div class="chips" id="msbar">${SEC.filter(x=>!S.x.hide.includes(x[0])&&(gs||!GSO.includes(x[0]))).map(x=>`<button class="chip ${x[0]===DM.msec?'on':''}" data-dm="ms:${x[0]}">${x[1]}</button>`).join('')}<button class="chip" data-dm="mssel" aria-label="Ποιες ενότητες φαίνονται" style="border-style:dashed;color:var(--gold);display:inline-flex;align-items:center;gap:6px">${I(P.pen,14)}Ενότητες</button></div>`;
+  if(s==='')return head('Manual','Guides, torques, specifications')+`<div class="stack">${search}${bar}<div id="mres" class="stack">
+     <h3>Maintenance schedule</h3><div class="card">${dmSched()}</div>
+     <div class="ggrid">${[tile('checks',P.list,'Λίστες ελέγχου',CHECKS.length+' λίστες'),tile('guides',P.steps,'Οδηγοί βήμα-βήμα',GUIDES.length+' οδηγοί'),tile('torques',P.nut,'Ροπές σύσφιξης','ανά δουλειά · '+B().tq.length),tile('mymanual',IC.manual,'Το manual μου',(hasPdf()?DM.pdf.n+' σελίδες':'ανέβασε το PDF σου')+' · συντομεύσεις'),tile('videos',P.play,'Βίντεο',S.x.videos.length+' δικά σου'),tile('fuses',P.fuse,'Ασφάλειες, εργαλεία',FUSES.length+' + '+TOOLKIT.length)].filter((x,i)=>{const k=['checks','guides','torques','mymanual','videos','fuses'][i];return !S.x.hide.includes(k)&&(gs||!GSO.includes(k))}).join('')}</div>
+     <div class="small mute">Τα υγρά και οι προδιαγραφές είναι στο Προφίλ μηχανής (γρανάζι). Η αναζήτηση ψάχνει σε όλα.</div></div></div>`;
+  let body='',title=SEC.find(x=>x[0]===s)[1];
+  if(s==='checks'){title='Λίστες ελέγχου';body=origPart(0)}
+  if(s==='guides'){title='Οδηγοί βήμα-βήμα';body=origPart(1)}
+  if(s==='fuses'){title='Ασφάλειες';body=origPart(5)+`<h3>${T('On-board toolkit')}</h3>`+origPart(6)}
+  if(s==='tools'){title='Εργαλεία';body=origPart(6)}
+  if(s==='torques'){title='Ροπές σύσφιξης';body=torqueBody()+`<div class="small mute">Οι ίδιες ροπές θα βγαίνουν και μέσα στην καταχώρηση, ανάλογα με τη δουλειά που διαλέγεις.</div>`}
+  if(s==='mymanual'){title='Το manual μου';const hp=hasPdf();body=`<div class="card"><div class="row">${iconBox(P.doc)}<div class="grow">${hp?`<h3 style="word-break:break-all">${esc(DM.pdf.name)}</h3><div class="small mute">${DM.pdf.n} σελίδες · μένει σε αυτό το τηλέφωνο</div>`:`<h3>Δεν έχεις ανεβάσει manual</h3><div class="small mute">Διάλεξε το PDF της μηχανής σου από τα Αρχεία</div>`}</div><button class="btn sm ${hp?'sec':'pri'}" data-dm="pdfpick">${hp?'Αλλαγή':'Ανέβασμα'}</button></div></div>
+     <div class="row between"><h3>Συντομεύσεις</h3><button class="btn sm sec" data-dm="shnew">${I(P.plus,16)}Νέα</button></div>
+     ${S.x.shorts.length?'':'<div class="empty">Καμία συντόμευση ακόμα. Άνοιξε το manual σε μια σελίδα και πάτα «Συντόμευση εδώ».</div>'}<div class="card" ${S.x.shorts.length?'':'hidden'}>${S.x.shorts.map((x,i)=>`<button class="item" data-dm="sh:${i}" style="padding:11px 0"><div class="row between"><div class="row" style="gap:10px"><span style="color:var(--gold)">${I(P.mark,18)}</span><span>${esc(x[0])}</span></div><div class="row" style="gap:6px"><b class="num gold" style="white-space:nowrap">σελ. ${x[1]}</b><span class="mute">${I(P.chev,16)}</span></div></div></button>`).join('')}</div>
+     <button class="btn sec wide" data-dm="sh:-1">Άνοιγμα από την πρώτη σελίδα</button>`}
+  if(s==='videos'){title='Βίντεο';const cats=['Όλα',...new Set(S.x.videos.map(v=>v.s))],L=S.x.videos.map((v,i)=>[v,i]).filter(x=>DM.vf==='Όλα'||x[0].s===DM.vf);
+    body=`<div class="chips">${cats.map(c=>`<button class="chip ${c===DM.vf?'on':''}" data-dm="vf:${c}">${esc(c)}</button>`).join('')}</div>
+     ${L.length?`<button class="card" data-dm="vid:${L[0][1]}" style="padding:12px;text-align:left">${thumb('100%',54)}<h3 style="margin:10px 2px 6px">${esc(L[0][0].n)}</h3><div class="row between" style="margin:0 2px"><span class="chip" style="padding:5px 11px;font-size:12.5px">${esc(L[0][0].s)}</span><span class="small mute">YouTube</span></div></button>`:''}
+     ${L.length>1?`<div class="card">${L.slice(1).map(([v,i])=>`<button class="item" data-dm="vid:${i}"><div class="row">${thumb('92px',26)}<div class="grow"><h3>${esc(v.n)}</h3><div class="small mute" style="margin-top:3px">${esc(v.s)}</div></div><span class="mute">${I(P.chev,16)}</span></div></button>`).join('')}</div>`:''}
+     <button class="btn sec wide" data-dm="vidnew">${I(P.plus,18)}Προσθήκη βίντεο</button>${S.x.videos.length?'':'<div class="small mute">Βάλε σύνδεσμο YouTube, το όνομα που θέλεις και για ποιο service είναι. Το βίντεο παίζει εδώ μέσα.</div>'}`}
+  return head('Manual','Guides, torques, specifications')+`<div class="stack">${search}${bar}<div id="mres" class="stack"><h3>${title}</h3>${body}</div></div>`};
+function fTq(id){const st=B(),nw=id==='new',r=nw?{id:'',g:'',t:'',v:'',s:'u',o:''}:st.tq.find(x=>x.id===id);DM.tqs=r.s;
+  BACK=['data-dm','tqback'];TOP=DM.tqFrom==='profile';sheet(nw?'Νέα ροπή':'Αλλαγή ροπής',`<label>Περιγραφή<textarea id="tq-t" rows="2" placeholder="π.χ. Βίδα δαγκάνας M10">${esc(T(r.t))}</textarea></label>
+  <label>Ροπή<input id="tq-v" value="${esc(r.v)}" placeholder="π.χ. 38 Nm"></label>
+  <div><div class="eyebrow" style="margin-bottom:8px">Βγαίνει στις δουλειές</div><div class="chips" id="tq-j">${st.jobs.map((j,i)=>`<button class="chip ${(nw?i===DM.job:j.ids.includes(r.id))?'on':''}" data-j="${i}" data-dm="tog">${esc(j.n)}</button>`).join('')||'<span class="small mute">Δεν έχεις δουλειές ακόμα.</span>'}</div></div>
+  <div><div class="eyebrow" style="margin-bottom:8px">Πηγή</div><div class="seg" id="tq-s">${[['b','Manual BMW'],['o','Άλλη πηγή'],['u','Δική μου']].map(x=>`<button class="${r.s===x[0]?'on':''}" data-dm="tqs:${x[0]}">${x[1]}</button>`).join('')}</div></div>
+  ${!nw&&r.o?`<div class="banner info small">Η αρχική τιμή (${esc(r.o)}) μένει αποθηκευμένη. Με την «Επαναφορά» γυρίζει πίσω.</div>`:''}
+  <button class="btn pri wide" data-dm="tqsave:${id}">Αποθήκευση</button>${!nw&&r.o?`<button class="btn sec wide" data-dm="tqreset:${id}">Επαναφορά αρχικής τιμής</button>`:''}${nw?'':`<button class="btn dan wide" data-dm="tqdel:${id}">Διαγραφή ροπής</button>`}`)}
+const hasPdf=()=>!!(DM.pdf&&DM.pdf.id===S.id),NP=()=>hasPdf()?DM.pdf.n:Math.max(1,...S.x.shorts.map(x=>x[1]));let rtask=null,pdfTry={};
+async function openPdf(blob,name){const lib=window._pdfjs||(window._pdfjs=await import('./pdf.min.js'));lib.GlobalWorkerOptions.workerSrc='./pdf.worker.min.js';const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;DM.pdf={doc,name,n:doc.numPages,id:S.id}}
+async function ensurePdf(){if(hasPdf()||pdfTry[S.id])return hasPdf();pdfTry[S.id]=1;const id=S.id,f=await idbGet('manual.'+id);if(!f||S.id!==id)return false;try{await openPdf(f.blob,f.name);return true}catch(e){return false}}
+async function drawPage(){const c=$('#pgc');if(!c||!hasPdf())return;try{if(rtask){rtask.cancel();rtask=null}const pg=await DM.pdf.doc.getPage(DM.page),w=$('#pgbox').clientWidth-20,v0=pg.getViewport({scale:1}),dpr=Math.min(2,window.devicePixelRatio||1),vp=pg.getViewport({scale:w/v0.width*DM.pz*dpr});
+  c.width=vp.width;c.height=vp.height;c.style.width=(vp.width/dpr)+'px';c.style.height=(vp.height/dpr)+'px';rtask=pg.render({canvasContext:c.getContext('2d'),viewport:vp});await rtask.promise;rtask=null;c.dataset.done=DM.page}catch(e){}}
+function fPage(n,title){DM.page=Math.max(1,Math.min(NP(),n));const ln=(w,h)=>`<div style="height:${h||7}px;width:${w}%;background:#d9dbe0;border-radius:3px"></div>`,sc=S.x.shorts.find(x=>x[1]===DM.page);
+  sheet(title||(sc?sc[0]:'Σελίδα '+DM.page),`<div class="row between"><div class="row" style="gap:8px"><button class="x" data-dm="pg:-1" style="display:grid;place-items:center">${I(P.back,16)}</button><b class="num">${DM.page} / ${NP()}</b><button class="x" data-dm="pg:1" style="display:grid;place-items:center">${I(P.chev,16)}</button></div>${hasPdf()?`<div class="row" style="gap:8px"><button class="x" data-dm="pz:-0.25">−</button><button class="x" data-dm="pz:0.25">+</button></div>`:'<span class="small mute">Σχηματική σελίδα</span>'}</div>
+  <div id="pgbox" style="background:#0a0b0d;border:1px solid var(--line);border-radius:14px;padding:10px;height:50vh;overflow:auto;-webkit-overflow-scrolling:touch">${hasPdf()?'<canvas id="pgc" style="display:block;background:#fff;border-radius:4px"></canvas>':`<div style="background:#fff;border-radius:4px;height:100%;padding:26px 24px;display:flex;flex-direction:column;gap:11px;overflow:hidden">${ln(46,12)}${ln(96)}${ln(90)}${ln(72)}<div style="height:120px;border:2px solid #d9dbe0;border-radius:8px;display:grid;place-items:center;color:#9aa0a8;font-size:13px;flex:none;text-align:center;padding:8px">Ανέβασε το PDF σου για να δεις εδώ τη σελίδα ${DM.page}</div>${ln(94)}${ln(86)}${ln(60)}</div>`}</div>
+  <div class="g2"><button class="btn sec" data-dm="shhere">${I(P.mark,18)}Συντόμευση εδώ</button><button class="btn sec" data-dm="pggo">Πήγαινε σε σελίδα</button></div>`);$('#sbody').style.gap='12px';if(hasPdf())drawPage();else ensurePdf().then(ok=>{if(ok&&$('#pgbox'))fPage(DM.page,title)})}
+async function loadPdf(f){toast('Διαβάζω το PDF…');try{await openPdf(f,f.name);pdfTry[S.id]=1;await idbPut('manual.'+S.id,{name:f.name,blob:f});render();toast('Το manual φορτώθηκε: '+DM.pdf.n+' σελίδες')}catch(e){console.error(e);toast('Το PDF δεν διαβάστηκε')}}
+function fShort(page){sheet('Νέα συντόμευση',`<label>Όνομα<input id="sh-n" placeholder="π.χ. Ρύθμιση ανάρτησης"></label><label>Σελίδα<input id="sh-p" inputmode="numeric" value="${page||''}" placeholder="1–${NP()}"></label><button class="btn pri wide" data-dm="shsave">Αποθήκευση</button>`)}
+function fVid(){sheet('Νέο βίντεο',`<label>Σύνδεσμος YouTube<input id="v-u" placeholder="https://youtu.be/…" autocapitalize="off"></label><label>Όνομα που θέλω<input id="v-n" placeholder="π.χ. Αλλαγή τακακιών μπροστά"></label>
+  <label>Για ποιο service<input id="v-s" placeholder="π.χ. Φρένα" list="v-sl"><datalist id="v-sl">${[...new Set(S.x.videos.map(v=>v.s))].map(s=>`<option value="${esc(s)}">`).join('')}</datalist></label><button class="btn pri wide" data-dm="vidsave">Προσθήκη βίντεο</button>`)}
+
+/* ---------- clicks ---------- */
+const v=id=>($('#'+id)||{}).value||'';
+document.addEventListener('input',e=>{const t=e.target;if(t.closest('#sbody')&&!t.dataset.desc&&!t.dataset.dl&&t.id!=='lab-new'&&t.id!=='job-new'&&t.dataset.jn===undefined&&$('#sbody .btn.pri'))dirty=true;if(t.id==='tc-km'){DM.tc.km=num(t.value);$('#tc-old').innerHTML=oldHTML()}if(t.dataset.jn===undefined&&t.dataset.szs)szOther(t.dataset.szs.split(':')[0]);if(t.dataset.desc){S.x.desc[t.dataset.desc]=t.value;later()}if(t.dataset.dl){const[a,b]=t.dataset.dl.split(':');S.x.lines[a][+b]=t.value;later()}},true);
+let tt=null;const later=()=>{clearTimeout(tt);tt=setTimeout(touch,700)};
+function onTap(ev){
+  if(ev.target.closest('[data-save]'))dirty=false;
+  const bk=ev.target.closest('#sback');if(bk&&dirty){ev.stopPropagation();ev.preventDefault();return guard(()=>bk.click())}
+  const sv=ev.target.closest('[data-save="entry"]');if(sv){const on=$$('.dmlab.on').map(b=>b.textContent);if(on.length){const n=$('#f-note');n.value=(n.value?n.value+'\n':'')+on.join(', ')}return}
+  const t=ev.target.closest('[data-dm]');if(!t)return;ev.stopPropagation();ev.preventDefault();const[c,a,b]=t.dataset.dm.split(':');
+  const re=()=>{render()};
+  if(c==='bike')return switchBike(+a);
+  if(c==='tpl'){$$('#nb-tpl button').forEach(x=>x.classList.toggle('on',x===t));return}
+  if(c==='one'){[...t.parentNode.children].forEach(x=>x.classList.toggle('on',x===t));return}
+  if(c==='bikeadd'){const name=[v('nb-brand'),v('nb-model')].filter(Boolean).join(' ').trim();if(!name)return toast('Γράψε μάρκα ή μοντέλο');const gsT=$('#nb-tpl .on').textContent.includes('GS');
+    const n=blank();n.bike={name,trim:'',year:v('nb-year').trim(),plate:'',vin:'',reg:'',manual:''};const k=num(v('nb-km'));if(k!=null)n.odo=[{id:uid(),km:Math.round(k),d:iso()}];n.updated=Date.now();
+    persist();R.bikes.push(ensureX(n,gsT?'gs':'blank'));useBike(R.bikes.length-1);R.updated=Date.now();persist();queueSync();tab='home';render();return toast('Η μηχανή προστέθηκε')}
+  if(c==='bikedel'){if(R.bikes.length<2)return;return ask('Να σβηστεί η «'+S.bike.name+'» με όλο το ιστορικό της;','Διαγραφή',()=>{const i=R.cur;try{localStorage.removeItem(PH)}catch(e){}idbDel('manual.'+S.id);R.bikes.splice(i,1);useBike(Math.max(0,i-1));R.updated=Date.now();persist();queueSync();closeSheet();tab='home';render();toast('Η μηχανή σβήστηκε')})}
+  if(c==='set'){if(a==='profile'){if(!inSheet(t)||t.closest('.cklist'))DM.ptab='info';return fProfile()}if(a==='iv')return fIv();if(a==='pdf')return fPdf();
+    if(a==='backup'){const c=cfg();return tsheet('Αντίγραφο ασφαλείας',`<div><div class="eyebrow" style="margin-bottom:8px">Στη συσκευή</div><div class="stack" style="gap:10px"><button class="btn pri wide" data-dm="bksave">${I(P.dl,20)}Αποθήκευση στη συσκευή</button><button class="btn sec wide" data-dm="bkload">${I(P.share,20)}Φόρτωση από τη συσκευή</button></div>
+      <div class="small mute" style="margin-top:8px">Ένα αρχείο με όλες τις μηχανές, το ιστορικό, τα λάστιχα και τις ρυθμίσεις. Το manual (PDF) και οι φωτογραφίες δεν μπαίνουν μέσα.</div></div>
+     ${cdb?`<div class="banner info small">Τα δεδομένα σώζονται με αυτή τη σελίδα στον λογαριασμό σου στο Claude. <span id="c-msg2">${esc(syncMsg)}</span></div>`:''}
+     <div><div class="eyebrow" style="margin-bottom:8px">GitHub sync</div><div class="small mute" style="margin-bottom:10px">Σώζει τα δεδομένα στο private repository σου, για να φαίνονται σε κάθε τηλέφωνο.</div>
+     <div class="g2"><label>GitHub user<input id="c-owner" autocapitalize="off" value="${esc(c.owner||'')}"></label><label>Repository<input id="c-repo" autocapitalize="off" placeholder="gs1250-data" value="${esc(c.repo||'')}"></label></div>
+     <label style="margin-top:12px">Token<input id="c-token" type="password" autocomplete="off" value="${esc(c.token||'')}"></label>
+     <button class="btn sec wide" style="margin-top:12px" data-save="sync">Αποθήκευση και συγχρονισμός τώρα</button><div class="small mute" id="c-msg" style="margin-top:8px">${syncMsg}</div></div>`)}
+    if(a==='look')return tsheet('Εμφάνιση',`<div class="seg">${[['dark','Σκούρο'],['light','Ανοιχτό'],['auto','Αυτόματο']].map(x=>`<button class="${DM.theme===x[0]?'on':''}" data-dm="theme:${x[0]}">${x[1]}</button>`).join('')}</div><div class="small mute">Το «Αυτόματο» ακολουθεί τη ρύθμιση του τηλεφώνου: ανοιχτό τη μέρα, σκούρο το βράδυ, αν το έχεις έτσι.</div>`);
+    if(a==='lang')return tsheet('Γλώσσα και ειδοποιήσεις',`<div><div class="eyebrow" style="margin-bottom:8px">Γλώσσα</div><div class="seg"><button class="${LANG==='en'?'on':''}" data-lang="en">English</button><button class="${LANG==='el'?'on':''}" data-lang="el">Ελληνικά</button></div>
+      <div class="small mute" style="margin-top:8px">Οι νέες οθόνες της έκδοσης 10 είναι προς το παρόν μόνο στα ελληνικά.</div></div>
+     <div><div class="eyebrow" style="margin-bottom:8px">Μηνιαία υπενθύμιση</div><div class="small mute" style="margin-bottom:10px">Μία ειδοποίηση τον μήνα για να γράψεις τα χιλιόμετρα, και όταν έρθει η ώρα για λάδια. Θέλει GitHub sync και την εφαρμογή στην αρχική οθόνη.</div>
+     <label>Μέρα του μήνα<select id="n-day">${[1,5,10,15,20,25].map(d=>`<option ${S.day==d?'selected':''}>${d}</option>`).join('')}</select></label>
+     <button class="btn sec wide" style="margin-top:12px" data-act="push">Ενεργοποίηση ειδοποιήσεων</button><div class="small mute" id="n-msg" style="margin-top:8px"></div></div>`)}
+  if(c==='ptab'){DM.ptab=a;return fProfile()}
+  if(c==='spec')return fSpec(+a);
+  if(c==='specsave'){const r=[v('sp-k').trim(),v('sp-v').trim(),'u'];if(!r[0])return toast('Γράψε τι είναι');const L=B().specs;+a<0?L.push(r):L[+a]=r;return fProfile()}
+  if(c==='specdel'){B().specs.splice(+a,1);return fProfile()}
+  if(c==='specreset'){B().specs=SPEC.map(r=>r.slice());fProfile();return toast('Τα στοιχεία της GS 1250 γύρισαν πίσω')}
+  if(c==='zoom'){DM.zoom=Math.max(50,Math.min(300,DM.zoom+ +a));$('#pdfin').style.width=DM.zoom+'%';$('#zv').textContent=DM.zoom+'%';return}
+  if(c==='pdfsave'){if(pdfBlob)saveFile((S.bike.name||'GS-Log').replace(/[^\w\u0370-\u03ff]+/g,'-')+'-service-'+iso()+'.pdf',pdfBlob);return}
+  if(c==='bksave'){persist();saveFile('gs-log-backup-'+iso()+'.json',new Blob([JSON.stringify(toFile(),null,1)],{type:'application/json'}));return}
+  if(c==='bkload'){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{let root=null;try{const d=JSON.parse(r.result);if(d&&d.entries)root=fromFile(d)}catch(e){}
+      if(!root)return toast('This file is not a GS Log backup');ask('Να μπουν τα δεδομένα του αρχείου στη θέση των τωρινών;','Φόρτωση',()=>{root.updated=Date.now();root.bikes.forEach(b=>b.updated=b.updated||root.updated);adopt(root);R.bikes[0].updated=root.updated;persist();queueSync();closeSheet();tab='home';render();toast('Backup loaded')})};r.readAsText(f)};i.click();return}
+  if(c==='ived')return fIvEdit(+a);
+  if(c==='ivdel'){ITEMS.splice(+a,1);S.x.items=ITEMS.slice();touch();fIv();if(!$('#app').classList.contains('open'))return;re();return toast('Η εργασία σβήστηκε')}
+  if(c==='ivsave'){const n=v('iv-n').trim();if(!n)return toast('Γράψε όνομα');const k=Math.round(num(v('iv-k'))||0),m=Math.round(num(v('iv-m'))||0);
+    if(+a<0)ITEMS.push({id:'c'+uid(),n,km:k,mo:m,d:''});else{const it=ITEMS[+a];if(n!==T(it.n))it.n=n;it.km=k;it.mo=m;delete S.iv[it.id]}
+    S.x.items=ITEMS.slice();touch();re();fIv();return toast('Αποθηκεύτηκε')}
+  if(c==='theme'){DM.theme=a;try{localStorage.setItem('gs1250.theme',a)}catch(e){}applyTheme();$$('#sbody .seg button').forEach(x=>x.classList.toggle('on',x===t));return}
+  if(c==='pm'){DM.pmode=a;return re()}
+  if(c==='st'){const d=+b*.1,cl=x=>Math.round(Math.max(1,Math.min(3.6,x+d))*10)/10;let val;
+    if(a==='p0'||a==='p1'){const i=a==='p0'?0:1;val=S.x.press[DM.pmode][i]=cl(S.x.press[DM.pmode][i])}else{const k=a==='ef'?'pf':'pr';val=DM.edit[k]=cl(DM.edit[k])}
+    $('#st-'+a).textContent=nf(val);return}
+  if(c==='prof')return fProf(+a);
+  if(c==='profsave'){const f=Object.assign(DM.edit,{n:v('pf-n').trim()||[v('pf-b'),v('pf-m')].join(' ').trim(),brand:v('pf-b').trim(),model:v('pf-m').trim(),sf:DM.sz.F.v,sr:DM.sz.R.v,season:($('#pf-se .on')||{}).textContent||'',cost:num(v('pf-c'))||''});
+    if(!f.n)return toast('Γράψε όνομα');+a<0?S.x.prof.push(f):S.x.prof[+a]=f;closeSheet();re();return toast('Το προφίλ αποθηκεύτηκε')}
+  if(c==='profdel'){S.x.prof.splice(+a,1);for(const k in S.x.season){if(S.x.season[k]===+a)S.x.season[k]=-1;else if(S.x.season[k]>+a)S.x.season[k]--}closeSheet();return re()}
+  if(c==='season')return fSeason(a);
+  if(c==='seaset'){S.x.season[a]=+b;closeSheet();return re()}
+  if(c==='szopen'){const z=DM.sz[a];if(z.open&&z.other)szOther(a);z.open=!z.open;z.other=false;return szDraw()}
+  if(c==='szset'){Object.assign(DM.sz[a],{v:b,open:false});return szDraw()}
+  if(c==='szother'){DM.sz[a].other=true;return szDraw()}
+  if(c==='szlist'){DM.sz[a].other=false;return szDraw()}
+  if(c==='szok'){szOther(a);Object.assign(DM.sz[a],{open:false,other:false});return szDraw()}
+  const tcKeep=()=>{const x=DM.tc;if($('#tc-km')){x.km=num(v('tc-km'));x.d=v('tc-d')||iso()}if($('#f-brand')){x.brand=v('f-brand').trim();x.model=v('f-model').trim();x.cost=num(v('f-cost'))}};
+  if(c==='tcw'){tcKeep();DM.tc.which=a;return fTC()}
+  if(c==='tcnext'){tcKeep();const x=DM.tc;if(x.km==null)return toast('Γράψε τα τελικά χιλιόμετρα');const low=['F','R'].filter(p=>x.which==='B'||x.which===p).map(curTyre).filter(Boolean).some(t=>x.km<t.km);if(low)return toast('Τα χιλιόμετρα είναι λιγότερα από όταν μπήκαν τα παλιά');x.km=Math.round(x.km);x.step=1;return fTC()}
+  if(c==='tcback'){tcKeep();DM.tc.step=0;return fTC()}
+  if(c==='tcp'){tcKeep();const f=S.x.prof[+a],x=DM.tc;Object.assign(x,{brand:f.brand,model:f.model,cost:f.cost?(x.which==='B'?f.cost:f.cost/2):x.cost});if(f.sf)DM.sz.F.v=f.sf;if(f.sr)DM.sz.R.v=f.sr;return fTC()}
+  if(c==='tcsave'){tcKeep();const x=DM.tc,ps=x.which==='B'?['F','R']:[x.which];if(ps.some(p=>!DM.sz[p].v))return toast('Διάλεξε διάσταση');if(!x.brand&&!x.model)return toast('Γράψε μάρκα ή μοντέλο');
+    closeSheet();mutate(()=>ps.forEach(p=>S.tyres.push({id:uid(),pos:p,d:x.d,km:x.km,brand:x.brand,model:x.model,size:DM.sz[p].v,cost:x.cost!=null&&x.which==='B'?Math.round(x.cost*50)/100:x.cost,note:''})),'Tyre saved');return}
+  if(c==='dladd'){(S.x.lines[a]=S.x.lines[a]||[]).push('');$('#dlines').innerHTML=linesHTML(a);const L=$$('#dlines input');L[L.length-1].focus();return}
+  if(c==='dlrm'){S.x.lines[a].splice(+b,1);$('#dlines').innerHTML=linesHTML(a);return}
+  if(c==='lab'){t.classList.toggle('on');return}
+  if(c==='labadd'){const s=v('lab-new').trim();if(!s)return;if(!S.x.labels.includes(s))S.x.labels.push(s);const on=$$('.dmlab.on').map(x=>x.textContent).concat(s);$('#labs').innerHTML=labChips();$$('.dmlab').forEach(x=>x.classList.toggle('on',on.includes(x.textContent)));$('#lab-new').value='';return}
+  if(c==='mssel')return sheet('Ενότητες στις Οδηγίες',`<div class="small mute">Διάλεξε ποιες φαίνονται στο μενού. Ό,τι κρύψεις δεν σβήνεται, και η αναζήτηση το βρίσκει ακόμα.</div><div>${SEC.slice(1).filter(x=>isGS()||!['checks','guides','fuses','tools'].includes(x[0])).map(x=>`<button class="ckrow ${S.x.hide.includes(x[0])?'':'on'}" data-dm="mshide:${x[0]}" style="align-items:center;min-height:52px"><span class="bx">${S.x.hide.includes(x[0])?'':'✓'}</span><span class="tx"><span style="color:var(--text)">${{checks:'Λίστες ελέγχου',guides:'Οδηγοί βήμα-βήμα',torques:'Ροπές σύσφιξης',mymanual:'Το manual μου',videos:'Βίντεο',fuses:'Ασφάλειες',tools:'Εργαλεία'}[x[0]]}</span></span></button>`).join('')}</div><div class="small mute">Το «Πρόγραμμα» φαίνεται πάντα.</div>`);
+  if(c==='mshide'){const k=S.x.hide.indexOf(a);k<0?S.x.hide.push(a):S.x.hide.splice(k,1);const on=k>=0;t.classList.toggle('on',on);t.querySelector('.bx').textContent=on?'✓':'';render();return}
+  if(c==='ms'){const mb=$('#msbar'),vw=$('#view'),keep=mb?Math.min(vw.scrollTop,mb.offsetTop-0):0;DM.msec=a||'';q='';re();vw.scrollTop=inSheet(t)?0:keep;return}
+  if(c==='ejob'){const was=t.classList.contains('on');$$('[data-dm^="ejob"]').forEach(x=>x.classList.remove('on'));const j=S.x.jobs[+a],R2=was?[]:S.x.tq.filter(r=>j.ids.includes(r.id));t.classList.toggle('on',!was);$('#etq').innerHTML=was?'':R2.length?`<table>${R2.map(r=>`<tr><td>${esc(T(r.t))}</td><td class="v">${esc(r.v)}</td></tr>`).join('')}</table>`:'<div class="small mute">Καμία ροπή σε αυτή τη δουλειά.</div>';return}
+  if(c==='tog'){t.classList.toggle('on');return}
+  if(c==='job'){DM.job=+a;return inSheet(t)?fProfile():re()}
+  if(c==='jobs'){DM.tqFrom=inSheet(t)?'profile':'manual';return fJobs()}
+  if(c==='jobdel'||c==='jobadd'||c==='jobsdone'){const J=B().jobs;$$('[data-jn]').forEach(i=>{const n=i.value.trim();if(n)J[+i.dataset.jn].n=n});
+    if(c==='jobdel'){J.splice(+a,1);DM.job=-1;return fJobs()}
+    if(c==='jobadd'){const n=v('job-new').trim();if(!n)return toast('Γράψε όνομα δουλειάς');J.push({n,ids:[]});return fJobs()}
+    return backTq()}
+  if(c==='tq'){DM.tqFrom=inSheet(t)?'profile':'manual';return fTq(a)}
+  if(c==='tqs'){DM.tqs=a;$$('#tq-s button').forEach(x=>x.classList.toggle('on',x===t));return}
+  if(c==='tqback')return backTq();
+  if(c==='tqsave'){const st=B(),tx=v('tq-t').trim(),val=v('tq-v').trim();if(!tx||!val)return toast('Γράψε περιγραφή και ροπή');let r;
+    if(a==='new'){r={id:uid(),g:'',t:tx,v:val,s:DM.tqs,o:''};st.tq.push(r)}else{r=st.tq.find(x=>x.id===a);if(tx!==T(r.t))r.t=tx;r.v=val;r.s=DM.tqs}
+    const on=$$('#tq-j .on').map(x=>+x.dataset.j);st.jobs.forEach((j,i)=>{j.ids=j.ids.filter(x=>x!==r.id);if(on.includes(i))j.ids.push(r.id)});
+    backTq();return toast('Η ροπή αποθηκεύτηκε')}
+  if(c==='tqreset'){const r=B().tq.find(x=>x.id===a);r.t=r.ot;r.v=r.o;r.s=r.os;backTq();return toast('Γύρισε στην αρχική τιμή')}
+  if(c==='tqdel'){const st=B();st.tq=st.tq.filter(x=>x.id!==a);st.jobs.forEach(j=>j.ids=j.ids.filter(x=>x!==a));backTq();return toast('Η ροπή σβήστηκε')}
+  if(c==='sh')return +a<0?fPage(1,'Το manual μου'):fPage(S.x.shorts[+a][1],S.x.shorts[+a][0]);
+  if(c==='pg')return fPage(DM.page+ +a);
+  if(c==='shnew')return fShort('');
+  if(c==='shhere')return fShort(DM.page);
+  if(c==='shsave'){const n=v('sh-n').trim(),p=Math.round(num(v('sh-p'))||0);if(!n||p<1||p>NP())return toast('Γράψε όνομα και σελίδα 1–'+NP());S.x.shorts.push([n,p]);S.x.shorts.sort((x,y)=>x[1]-y[1]);closeSheet();re();return toast('Η συντόμευση προστέθηκε')}
+  if(c==='pdfpick'){const i=document.createElement('input');i.type='file';i.accept='application/pdf,.pdf';i.onchange=()=>{if(i.files[0])loadPdf(i.files[0])};i.click();return}
+  if(c==='pz'){DM.pz=Math.max(.5,Math.min(3,DM.pz+ +a));return drawPage()}
+  if(c==='pggo'){BACK=['data-dm','pg:0'];return sheet('Πήγαινε σε σελίδα',`<label>Σελίδα (1–${NP()})<input id="go-p" inputmode="numeric" value="${DM.page}"></label><button class="btn pri wide" data-dm="pggo2">Άνοιγμα</button>`)}
+  if(c==='pggo2')return fPage(Math.round(num(v('go-p'))||1));
+  if(c==='vf'){DM.vf=a;return re()}
+  if(c==='vid'){const x=S.x.videos[+a],id=ytId(x.u);DM.vid=+a;return sheet(x.n,`${id?`<div style="aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line)"><iframe src="https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0" title="${esc(x.n)}" style="width:100%;height:100%;border:0;display:block" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`:thumb('100%',54)}
+    <div class="small mute">${esc(x.s)}</div><a class="btn sec wide" href="${esc(x.u)}" target="_blank" rel="noopener" style="text-decoration:none">Άνοιγμα στο YouTube</a><button class="btn dan wide" data-dm="viddel:${a}">Διαγραφή βίντεο</button>`)}
+  if(c==='viddel'){S.x.videos.splice(+a,1);closeSheet();return re()}
+  if(c==='vidnew')return fVid();
+  if(c==='vidsave'){const u=v('v-u').trim(),n=v('v-n').trim(),s=v('v-s').trim()||'Γενικά';if(!/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(u)||!ytId(u))return toast('Βάλε σύνδεσμο YouTube');if(!n)return toast('Γράψε όνομα');S.x.videos.unshift({n,s,u});DM.vf='Όλα';closeSheet();re();return toast('Το βίντεο προστέθηκε')}
+}
+document.addEventListener('click',ev=>{const b=S,k=JSON.stringify([S.x,ITEMS.length]);onTap(ev);if(S===b&&JSON.stringify([S.x,ITEMS.length])!==k)touch()},true);
+render();if(cfg().token)sync();startCloud();
+})();
+
 </script>
 </body>
 </html>
